@@ -1,0 +1,369 @@
+
+R version 4.5.2 (2025-10-31) -- "[Not] Part in a Rumble"
+Copyright (C) 2025 The R Foundation for Statistical Computing
+Platform: aarch64-apple-darwin20
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+[R.app GUI 1.82 (8556) aarch64-apple-darwin20]
+
+[History restored from /Users/srikanthkv/.Rapp.history]
+
+> install.packages("tidyverse")
+--- Please select a CRAN mirror for use in this session ---
+also installing the dependencies ‘fastmap’, ‘sys’, ‘bit’, ‘ps’, ‘sass’, ‘digest’, ‘cachem’, ‘rappdirs’, ‘rematch’, ‘askpass’, ‘base64enc’, ‘bit64’, ‘prettyunits’, ‘processx’, ‘bslib’, ‘fontawesome’, ‘htmltools’, ‘jquerylib’, ‘tinytex’, ‘backports’, ‘memoise’, ‘blob’, ‘DBI’, ‘data.table’, ‘gargle’, ‘uuid’, ‘cellranger’, ‘curl’, ‘ids’, ‘rematch2’, ‘cpp11’, ‘mime’, ‘openssl’, ‘timechange’, ‘systemfonts’, ‘textshaping’, ‘clipr’, ‘crayon’, ‘vroom’, ‘tzdb’, ‘progress’, ‘callr’, ‘fs’, ‘rmarkdown’, ‘selectr’, ‘broom’, ‘conflicted’, ‘dbplyr’, ‘dtplyr’, ‘forcats’, ‘googledrive’, ‘googlesheets4’, ‘haven’, ‘hms’, ‘httr’, ‘jsonlite’, ‘lubridate’, ‘modelr’, ‘purrr’, ‘ragg’, ‘readr’, ‘readxl’, ‘reprex’, ‘rstudioapi’, ‘rvest’, ‘tidyr’, ‘xml2’
+
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/fastmap_1.2.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/sys_3.4.3.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/bit_4.6.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/ps_1.9.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/sass_0.4.10.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/digest_0.6.37.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/cachem_1.1.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/rappdirs_0.3.3.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/rematch_2.0.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/askpass_1.2.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/base64enc_0.1-3.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/bit64_4.6.0-1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/prettyunits_1.2.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/processx_3.8.6.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/bslib_0.9.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/fontawesome_0.5.3.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/htmltools_0.5.8.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/jquerylib_0.1.4.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/tinytex_0.57.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/backports_1.5.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/memoise_2.0.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/blob_1.2.4.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/DBI_1.2.3.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/data.table_1.17.8.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/gargle_1.6.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/uuid_1.2-1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/cellranger_1.1.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/curl_7.0.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/ids_1.0.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/rematch2_2.1.2.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/cpp11_0.5.2.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/mime_0.13.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/openssl_2.3.4.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/timechange_0.3.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/systemfonts_1.3.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/textshaping_1.0.4.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/clipr_0.8.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/crayon_1.5.3.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/vroom_1.6.6.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/tzdb_0.5.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/progress_1.2.3.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/callr_3.7.6.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/fs_1.6.6.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/rmarkdown_2.30.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/selectr_0.4-2.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/broom_1.0.10.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/conflicted_1.2.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/dbplyr_2.5.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/dtplyr_1.3.2.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/forcats_1.0.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/googledrive_2.1.2.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/googlesheets4_1.1.2.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/haven_2.5.5.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/hms_1.1.4.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/httr_1.4.7.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/jsonlite_2.0.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/lubridate_1.9.4.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/modelr_0.1.11.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/purrr_1.2.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/ragg_1.5.0.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/readr_2.1.5.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/readxl_1.4.5.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/reprex_2.1.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/rstudioapi_0.17.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/rvest_1.0.5.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/tidyr_1.3.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/xml2_1.4.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/tidyverse_2.0.0.tgz'
+
+The downloaded binary packages are in
+	/var/folders/tr/0xzv2z711wvbb8mg870srsnm0000gn/T//RtmpPH6amQ/downloaded_packages
+> library(tidyverse)
+── Attaching core tidyverse packages ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── tidyverse 2.0.0 ──
+✔ dplyr     1.1.4     ✔ readr     2.1.5
+✔ forcats   1.0.1     ✔ stringr   1.6.0
+✔ ggplot2   4.0.0     ✔ tibble    3.3.0
+✔ lubridate 1.9.4     ✔ tidyr     1.3.1
+✔ purrr     1.2.0     
+── Conflicts ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── tidyverse_conflicts() ──
+✖ dplyr::filter() masks stats::filter()
+✖ dplyr::lag()    masks stats::lag()
+ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
+> df <- read_csv("/Users/srikanthkv/Desktop/Ebiquity/Ebiquity_Dairy_Dataset.csv")
+Rows: 132 Columns: 69                                                                                                                                                                                              
+── Column specification ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Delimiter: ","
+chr  (1): obs
+dbl (68): LowFat Campaign A TVRs, LowFat Campaign B TVRs, Regular Campaign B TVRs, Regular Campaign E TVRs, Regular Campaign D TVRs, Regular Campaign C TVRs, Regular Campaign A TVRs, Regular Campaign F TVRs, L...
+
+ℹ Use `spec()` to retrieve the full column specification for this data.
+ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
+> print(dim(df))
+[1] 132  69
+> print(head(df))
+# A tibble: 6 × 69
+  obs        `LowFat Campaign A TVRs` `LowFat Campaign B TVRs` `Regular Campaign B TVRs` `Regular Campaign E TVRs` `Regular Campaign D TVRs` `Regular Campaign C TVRs` Regular Campaign A TV…¹ Regular Campaign F T…²
+  <chr>                         <dbl>                    <dbl>                     <dbl>                     <dbl>                     <dbl>                     <dbl>                   <dbl>                  <dbl>
+1 25/06/2016                      0                          0                         0                         0                         0                         0                       0                      0
+2 02/07/2016                     93                          0                         0                         0                         0                         0                       0                      0
+3 09/07/2016                    147.                         0                         0                         0                         0                         0                       0                      0
+4 16/07/2016                     12.3                        0                         0                         0                         0                         0                       0                      0
+5 23/07/2016                     58.5                        0                         0                         0                         0                         0                       0                      0
+6 30/07/2016                      7.9                        0                         0                         0                         0                         0                       0                      0
+# ℹ abbreviated names: ¹​`Regular Campaign A TVRs`, ²​`Regular Campaign F TVRs`
+# ℹ 60 more variables: `LowFat Campaign A Spend` <dbl>, `LowFat Campaign B Spend` <dbl>, `Regular Campaign B Spend` <dbl>, `Regular Campaign E Spend` <dbl>, `Regular Campaign D Spend` <dbl>,
+#   `Regular Campaign C Spend` <dbl>, `Regular Campaign A Spend` <dbl>, `Regular Campaign F Spend` <dbl>, `LowFat Distribution 1` <dbl>, `LowFat Distribution 2` <dbl>, `LowFat Display 1` <dbl>,
+#   `LowFat Display 2` <dbl>, `LowFat Feature and Display 1` <dbl>, `LowFat Feature and Display 2` <dbl>, `LowFat Feature 1` <dbl>, `LowFat Feature 2` <dbl>, `LowFat Multibuy 1` <dbl>, `LowFat Multibuy 2` <dbl>,
+#   `LowFat Units 1` <dbl>, `LowFat Units 2` <dbl>, `LowFat Value 1` <dbl>, `LowFat Value 2` <dbl>, `LowFat Volume 1` <dbl>, `LowFat Volume 2` <dbl>, `Regular Distribution 1` <dbl>,
+#   `Regular Distribution 2` <dbl>, `Regular Display 1` <dbl>, `Regular Display 2` <dbl>, `Regular Feature and Display 1` <dbl>, `Regular Feature and Display 2` <dbl>, `Regular Feature 1` <dbl>,
+#   `Regular Feature 2` <dbl>, `Regular Multibuy 1` <dbl>, `Regular Multibuy 2` <dbl>, `Regular Units 1` <dbl>, `Regular Units 2` <dbl>, `Regular Value 1` <dbl>, `Regular Value 2` <dbl>, …
+> print(str(df))
+spc_tbl_ [132 × 69] (S3: spec_tbl_df/tbl_df/tbl/data.frame)
+ $ obs                          : chr [1:132] "25/06/2016" "02/07/2016" "09/07/2016" "16/07/2016" ...
+ $ LowFat Campaign A TVRs       : num [1:132] 0 93 146.6 12.3 58.5 ...
+ $ LowFat Campaign B TVRs       : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign B TVRs      : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign E TVRs      : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign D TVRs      : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign C TVRs      : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign A TVRs      : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign F TVRs      : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ LowFat Campaign A Spend      : num [1:132] 0 232500 366500 30750 146250 ...
+ $ LowFat Campaign B Spend      : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign B Spend     : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign E Spend     : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign D Spend     : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign C Spend     : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign A Spend     : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Campaign F Spend     : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ LowFat Distribution 1        : num [1:132] 87 87 87 87 87 87 87 87 87 87 ...
+ $ LowFat Distribution 2        : num [1:132] 93 93 93 93 93 93 93 93 93 93 ...
+ $ LowFat Display 1             : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ LowFat Display 2             : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ LowFat Feature and Display 1 : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ LowFat Feature and Display 2 : num [1:132] 0 0 0 0 0 7 4 0 0 0 ...
+ $ LowFat Feature 1             : num [1:132] 0 0 0 0 0 39 29 43 0 0 ...
+ $ LowFat Feature 2             : num [1:132] 0 2 2 0 39 59 36 0 0 0 ...
+ $ LowFat Multibuy 1            : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ LowFat Multibuy 2            : num [1:132] 0 0 0 0 0 7 0 0 0 0 ...
+ $ LowFat Units 1               : num [1:132] 31313 24054 22971 22854 22994 ...
+ $ LowFat Units 2               : num [1:132] 13255 14339 13215 13374 29717 ...
+ $ LowFat Value 1               : num [1:132] 108045 95412 91188 90690 91259 ...
+ $ LowFat Value 2               : num [1:132] 52626 56807 52418 53004 94059 ...
+ $ LowFat Volume 1              : num [1:132] 12525 9622 9188 9142 9198 ...
+ $ LowFat Volume 2              : num [1:132] 5302 5736 5286 5350 11887 ...
+ $ Regular Distribution 1       : num [1:132] 98 98 98 98 98 98 98 98 99 99 ...
+ $ Regular Distribution 2       : num [1:132] 98 99 98 98 99 98 98 99 99 100 ...
+ $ Regular Display 1            : num [1:132] 0 0 0 0 0 0 0 0 3 7 ...
+ $ Regular Display 2            : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Feature and Display 1: num [1:132] 0 0 0 0 5 0 0 0 63 65 ...
+ $ Regular Feature and Display 2: num [1:132] 0 0 6 10 0 0 0 0 0 0 ...
+ $ Regular Feature 1            : num [1:132] 0 0 46 34 16 15 2 5 17 7 ...
+ $ Regular Feature 2            : num [1:132] 0 55 51 61 22 0 0 0 0 6 ...
+ $ Regular Multibuy 1           : num [1:132] 0 0 0 0 0 0 0 0 81 79 ...
+ $ Regular Multibuy 2           : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Regular Units 1              : num [1:132] 61467 61717 80489 97752 79857 ...
+ $ Regular Units 2              : num [1:132] 36042 78141 108251 114652 58880 ...
+ $ Regular Value 1              : num [1:132] 237571 238628 279688 330588 270264 ...
+ $ Regular Value 2              : num [1:132] 139094 245245 324796 343968 193125 ...
+ $ Regular Volume 1             : num [1:132] 24587 24687 32196 39101 31943 ...
+ $ Regular Volume 2             : num [1:132] 14417 31257 43300 45861 23552 ...
+ $ Premium Distribution 1       : num [1:132] 79 79 79 80 80 80 80 79 79 79 ...
+ $ Premium Distribution 2       : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Premium Display 1            : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Premium Display 2            : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Premium Feature and Display 1: num [1:132] 0 0 0 0 5 5 0 0 0 0 ...
+ $ Premium Feature and Display 2: num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Premium Feature 1            : num [1:132] 1 1 1 20 36 36 1 0 0 0 ...
+ $ Premium Feature 2            : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Premium Multibuy 1           : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Premium Multibuy 2           : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Premium Units 1              : num [1:132] 6659 6516 6445 26608 48180 ...
+ $ Premium Units 2              : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Premium Value 1              : num [1:132] 29426 28802 28463 83062 144552 ...
+ $ Premium Value 2              : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Premium Volume 1             : num [1:132] 2664 2606 2578 10643 19272 ...
+ $ Premium Volume 2             : num [1:132] 0 0 0 0 0 0 0 0 0 0 ...
+ $ Market Value 1               : num [1:132] 6407670 5884592 5930698 6403994 6761484 ...
+ $ Market Value 2               : num [1:132] 4130190 4368278 4353459 4292704 4090748 ...
+ $ Market Volume 1              : num [1:132] 1099251 994973 1009677 1091601 1158802 ...
+ $ Market Volume 2              : num [1:132] 649095 712493 721593 710347 666010 ...
+ - attr(*, "spec")=
+  .. cols(
+  ..   obs = col_character(),
+  ..   `LowFat Campaign A TVRs` = col_double(),
+  ..   `LowFat Campaign B TVRs` = col_double(),
+  ..   `Regular Campaign B TVRs` = col_double(),
+  ..   `Regular Campaign E TVRs` = col_double(),
+  ..   `Regular Campaign D TVRs` = col_double(),
+  ..   `Regular Campaign C TVRs` = col_double(),
+  ..   `Regular Campaign A TVRs` = col_double(),
+  ..   `Regular Campaign F TVRs` = col_double(),
+  ..   `LowFat Campaign A Spend` = col_double(),
+  ..   `LowFat Campaign B Spend` = col_double(),
+  ..   `Regular Campaign B Spend` = col_double(),
+  ..   `Regular Campaign E Spend` = col_double(),
+  ..   `Regular Campaign D Spend` = col_double(),
+  ..   `Regular Campaign C Spend` = col_double(),
+  ..   `Regular Campaign A Spend` = col_double(),
+  ..   `Regular Campaign F Spend` = col_double(),
+  ..   `LowFat Distribution 1` = col_double(),
+  ..   `LowFat Distribution 2` = col_double(),
+  ..   `LowFat Display 1` = col_double(),
+  ..   `LowFat Display 2` = col_double(),
+  ..   `LowFat Feature and Display 1` = col_double(),
+  ..   `LowFat Feature and Display 2` = col_double(),
+  ..   `LowFat Feature 1` = col_double(),
+  ..   `LowFat Feature 2` = col_double(),
+  ..   `LowFat Multibuy 1` = col_double(),
+  ..   `LowFat Multibuy 2` = col_double(),
+  ..   `LowFat Units 1` = col_double(),
+  ..   `LowFat Units 2` = col_double(),
+  ..   `LowFat Value 1` = col_double(),
+  ..   `LowFat Value 2` = col_double(),
+  ..   `LowFat Volume 1` = col_double(),
+  ..   `LowFat Volume 2` = col_double(),
+  ..   `Regular Distribution 1` = col_double(),
+  ..   `Regular Distribution 2` = col_double(),
+  ..   `Regular Display 1` = col_double(),
+  ..   `Regular Display 2` = col_double(),
+  ..   `Regular Feature and Display 1` = col_double(),
+  ..   `Regular Feature and Display 2` = col_double(),
+  ..   `Regular Feature 1` = col_double(),
+  ..   `Regular Feature 2` = col_double(),
+  ..   `Regular Multibuy 1` = col_double(),
+  ..   `Regular Multibuy 2` = col_double(),
+  ..   `Regular Units 1` = col_double(),
+  ..   `Regular Units 2` = col_double(),
+  ..   `Regular Value 1` = col_double(),
+  ..   `Regular Value 2` = col_double(),
+  ..   `Regular Volume 1` = col_double(),
+  ..   `Regular Volume 2` = col_double(),
+  ..   `Premium Distribution 1` = col_double(),
+  ..   `Premium Distribution 2` = col_double(),
+  ..   `Premium Display 1` = col_double(),
+  ..   `Premium Display 2` = col_double(),
+  ..   `Premium Feature and Display 1` = col_double(),
+  ..   `Premium Feature and Display 2` = col_double(),
+  ..   `Premium Feature 1` = col_double(),
+  ..   `Premium Feature 2` = col_double(),
+  ..   `Premium Multibuy 1` = col_double(),
+  ..   `Premium Multibuy 2` = col_double(),
+  ..   `Premium Units 1` = col_double(),
+  ..   `Premium Units 2` = col_double(),
+  ..   `Premium Value 1` = col_double(),
+  ..   `Premium Value 2` = col_double(),
+  ..   `Premium Volume 1` = col_double(),
+  ..   `Premium Volume 2` = col_double(),
+  ..   `Market Value 1` = col_double(),
+  ..   `Market Value 2` = col_double(),
+  ..   `Market Volume 1` = col_double(),
+  ..   `Market Volume 2` = col_double()
+  .. )
+ - attr(*, "problems")=<externalptr> 
+NULL
+> print(summary(df))
+     obs            LowFat Campaign A TVRs LowFat Campaign B TVRs Regular Campaign B TVRs Regular Campaign E TVRs Regular Campaign D TVRs Regular Campaign C TVRs Regular Campaign A TVRs Regular Campaign F TVRs
+ Length:132         Min.   :  0.00         Min.   :  0.000        Min.   :  0.000         Min.   : 0.000          Min.   :  0.000         Min.   : 0.000          Min.   :  0.000         Min.   :  0.000        
+ Class :character   1st Qu.:  0.00         1st Qu.:  0.000        1st Qu.:  0.000         1st Qu.: 0.000          1st Qu.:  0.000         1st Qu.: 0.000          1st Qu.:  0.000         1st Qu.:  0.000        
+ Mode  :character   Median :  0.00         Median :  0.000        Median :  0.000         Median : 0.000          Median :  0.000         Median : 0.000          Median :  0.000         Median :  0.000        
+                    Mean   :  3.15         Mean   :  4.292        Mean   :  5.492         Mean   : 2.264          Mean   :  6.653         Mean   : 9.146          Mean   :  3.912         Mean   :  2.591        
+                    3rd Qu.:  0.00         3rd Qu.:  0.000        3rd Qu.:  0.000         3rd Qu.: 0.000          3rd Qu.:  0.000         3rd Qu.: 0.000          3rd Qu.:  0.000         3rd Qu.:  0.000        
+                    Max.   :146.60         Max.   :103.100        Max.   :174.500         Max.   :86.300          Max.   :175.400         Max.   :75.000          Max.   :147.000         Max.   :109.600        
+ LowFat Campaign A Spend LowFat Campaign B Spend Regular Campaign B Spend Regular Campaign E Spend Regular Campaign D Spend Regular Campaign C Spend Regular Campaign A Spend Regular Campaign F Spend
+ Min.   :     0          Min.   :     0          Min.   :     0           Min.   :     0           Min.   :     0           Min.   :     0           Min.   :     0           Min.   :     0          
+ 1st Qu.:     0          1st Qu.:     0          1st Qu.:     0           1st Qu.:     0           1st Qu.:     0           1st Qu.:     0           1st Qu.:     0           1st Qu.:     0          
+ Median :     0          Median :     0          Median :     0           Median :     0           Median :     0           Median :     0           Median :     0           Median :     0          
+ Mean   :  7875          Mean   : 10729          Mean   : 13731           Mean   : 10186           Mean   : 33265           Mean   : 22866           Mean   :  9780           Mean   :  6477          
+ 3rd Qu.:     0          3rd Qu.:     0          3rd Qu.:     0           3rd Qu.:     0           3rd Qu.:     0           3rd Qu.:     0           3rd Qu.:     0           3rd Qu.:     0          
+ Max.   :366500          Max.   :257750          Max.   :436250           Max.   :388350           Max.   :877000           Max.   :187500           Max.   :367500           Max.   :274000          
+ LowFat Distribution 1 LowFat Distribution 2 LowFat Display 1  LowFat Display 2  LowFat Feature and Display 1 LowFat Feature and Display 2 LowFat Feature 1 LowFat Feature 2 LowFat Multibuy 1 LowFat Multibuy 2
+ Min.   :81.96         Min.   :92.00         Min.   : 0.0000   Min.   :0.00000   Min.   : 0.000               Min.   : 0.000               Min.   : 0.000   Min.   : 0.00    Min.   : 0.000    Min.   : 0.00    
+ 1st Qu.:83.00         1st Qu.:92.00         1st Qu.: 0.0000   1st Qu.:0.00000   1st Qu.: 0.000               1st Qu.: 0.000               1st Qu.: 0.000   1st Qu.: 0.00    1st Qu.: 0.000    1st Qu.: 0.00    
+ Median :87.00         Median :93.00         Median : 0.0000   Median :0.00000   Median : 0.000               Median : 0.000               Median : 0.000   Median : 0.00    Median : 0.000    Median : 0.00    
+ Mean   :86.75         Mean   :92.55         Mean   : 0.3712   Mean   :0.04545   Mean   : 5.568               Mean   : 1.432               Mean   : 9.462   Mean   :15.85    Mean   : 4.644    Mean   :13.12    
+ 3rd Qu.:89.00         3rd Qu.:93.00         3rd Qu.: 0.0000   3rd Qu.:0.00000   3rd Qu.: 0.000               3rd Qu.: 0.000               3rd Qu.:11.750   3rd Qu.:39.00    3rd Qu.: 1.000    3rd Qu.:29.50    
+ Max.   :91.00         Max.   :94.00         Max.   :13.0000   Max.   :6.00000   Max.   :59.000               Max.   :60.000               Max.   :59.000   Max.   :68.00    Max.   :72.000    Max.   :74.00    
+ LowFat Units 1    LowFat Units 2   LowFat Value 1    LowFat Value 2   LowFat Volume 1  LowFat Volume 2 Regular Distribution 1 Regular Distribution 2 Regular Display 1 Regular Display 2 
+ Min.   :  12482   Min.   :  7408   Min.   :  49785   Min.   : 29558   Min.   :  4375   Min.   : 2593   Min.   :95.00          Min.   : 93.00         Min.   : 0.000    Min.   :0.000000  
+ 1st Qu.:  21856   1st Qu.: 10097   1st Qu.:  83362   1st Qu.: 42699   1st Qu.:  8429   1st Qu.: 3721   1st Qu.:97.00          1st Qu.: 99.00         1st Qu.: 0.000    1st Qu.:0.000000  
+ Median :  29616   Median : 13383   Median : 104450   Median : 53156   Median : 10454   Median : 5223   Median :97.00          Median : 99.00         Median : 0.000    Median :0.000000  
+ Mean   :  70410   Mean   : 19427   Mean   : 179514   Mean   : 65090   Mean   : 26361   Mean   : 7260   Mean   :97.28          Mean   : 98.92         Mean   : 1.386    Mean   :0.007576  
+ 3rd Qu.:  50862   3rd Qu.: 26306   3rd Qu.: 155739   3rd Qu.: 86586   3rd Qu.: 19817   3rd Qu.: 9504   3rd Qu.:98.00          3rd Qu.:100.00         3rd Qu.: 0.000    3rd Qu.:0.000000  
+ Max.   :1077164   Max.   :137496   Max.   :1842780   Max.   :273705   Max.   :377007   Max.   :48124   Max.   :99.00          Max.   :100.00         Max.   :13.000    Max.   :1.000000  
+ Regular Feature and Display 1 Regular Feature and Display 2 Regular Feature 1 Regular Feature 2 Regular Multibuy 1 Regular Multibuy 2 Regular Units 1   Regular Units 2  Regular Value 1   Regular Value 2  
+ Min.   : 0.00                 Min.   : 0.00                 Min.   : 0.00     Min.   : 0.00     Min.   : 0.00      Min.   : 0.00      Min.   :  45465   Min.   : 18688   Min.   : 176427   Min.   :  75063  
+ 1st Qu.: 0.00                 1st Qu.: 0.00                 1st Qu.: 1.00     1st Qu.: 0.00     1st Qu.: 0.00      1st Qu.: 0.00      1st Qu.:  72046   1st Qu.: 31552   1st Qu.: 260244   1st Qu.: 119519  
+ Median : 1.00                 Median : 0.00                 Median : 5.00     Median : 8.00     Median : 0.00      Median : 1.00      Median : 148834   Median : 56312   Median : 423642   Median : 187318  
+ Mean   :12.80                 Mean   :10.13                 Mean   :12.37     Mean   :18.45     Mean   :12.23      Mean   :22.14      Mean   : 279578   Mean   :126121   Mean   : 655280   Mean   : 312720  
+ 3rd Qu.:12.75                 3rd Qu.: 5.25                 3rd Qu.:23.00     3rd Qu.:36.50     3rd Qu.: 4.00      3rd Qu.:44.50      3rd Qu.: 342148   3rd Qu.:108423   3rd Qu.: 757404   3rd Qu.: 302710  
+ Max.   :70.00                 Max.   :79.00                 Max.   :47.00     Max.   :67.00     Max.   :81.00      Max.   :84.00      Max.   :1050200   Max.   :759308   Max.   :2134314   Max.   :1531583  
+ Regular Volume 1 Regular Volume 2 Premium Distribution 1 Premium Distribution 2 Premium Display 1 Premium Display 2 Premium Feature and Display 1 Premium Feature and Display 2 Premium Feature 1 Premium Feature 2
+ Min.   : 17208   Min.   :  6541   Min.   :76.00          Min.   : 0.00          Min.   : 0.0000   Min.   :0         Min.   : 0.0                  Min.   :0.0000                Min.   : 0.000    Min.   : 0.000   
+ 1st Qu.: 28818   1st Qu.: 12621   1st Qu.:79.00          1st Qu.: 0.00          1st Qu.: 0.0000   1st Qu.:0         1st Qu.: 0.0                  1st Qu.:0.0000                1st Qu.: 0.000    1st Qu.: 0.000   
+ Median : 57730   Median : 21064   Median :80.00          Median :78.00          Median : 0.0000   Median :0         Median : 0.0                  Median :0.0000                Median : 0.000    Median : 0.000   
+ Mean   :108222   Mean   : 49418   Mean   :81.91          Mean   :55.22          Mean   : 0.5909   Mean   :0         Mean   : 4.5                  Mean   :0.2879                Mean   : 6.553    Mean   : 9.288   
+ 3rd Qu.:133563   3rd Qu.: 43369   3rd Qu.:86.00          3rd Qu.:82.00          3rd Qu.: 0.0000   3rd Qu.:0         3rd Qu.: 0.0                  3rd Qu.:0.0000                3rd Qu.: 5.250    3rd Qu.:17.500   
+ Max.   :417997   Max.   :303723   Max.   :91.00          Max.   :84.00          Max.   :12.0000   Max.   :0         Max.   :64.0                  Max.   :8.0000                Max.   :49.000    Max.   :50.000   
+ Premium Multibuy 1 Premium Multibuy 2 Premium Units 1   Premium Units 2 Premium Value 1   Premium Value 2 Premium Volume 1 Premium Volume 2 Market Value 1    Market Value 2    Market Volume 1   Market Volume 2 
+ Min.   : 0.000     Min.   : 0.000     Min.   :   4551   Min.   :    0   Min.   :  19179   Min.   :    0   Min.   :  1627   Min.   :   0.0   Min.   :4307818   Min.   :2619725   Min.   : 639596   Min.   :388516  
+ 1st Qu.: 0.000     1st Qu.: 0.000     1st Qu.:   6839   1st Qu.:    0   1st Qu.:  29434   1st Qu.:    0   1st Qu.:  2647   1st Qu.:   0.0   1st Qu.:7253989   1st Qu.:4145976   1st Qu.:1228503   1st Qu.:644574  
+ Median : 0.000     Median : 0.000     Median :  12764   Median : 2782   Median :  45118   Median :11961   Median :  4560   Median : 991.3   Median :7577533   Median :4306833   Median :1277319   Median :679376  
+ Mean   : 5.864     Mean   : 8.379     Mean   :  51428   Mean   : 5706   Mean   : 121961   Mean   :19662   Mean   : 19245   Mean   :2087.3   Mean   :7507243   Mean   :4291722   Mean   :1266927   Mean   :672334  
+ 3rd Qu.: 0.000     3rd Qu.:12.000     3rd Qu.:  29864   3rd Qu.: 9426   3rd Qu.:  85516   3rd Qu.:34026   3rd Qu.: 11359   3rd Qu.:3610.6   3rd Qu.:7826253   3rd Qu.:4435853   3rd Qu.:1336000   3rd Qu.:703497  
+ Max.   :78.000     Max.   :50.000     Max.   :1081600   Max.   :26299   Max.   :1764424   Max.   :78894   Max.   :378608   Max.   :9204.6   Max.   :9228038   Max.   :5812978   Max.   :1684161   Max.   :840831  
+> # Check total number of missing values in the entire dataset
+> total_na <- sum(is.na(df))
+> print(paste("Total Missing Values in Dataset:", total_na))
+[1] "Total Missing Values in Dataset: 0"
+> 
+> # Check missing values per column
+> missing_values_per_column <- df %>%
++   summarise_all(~sum(is.na(.))) %>%
++   pivot_longer(everything(), names_to = "column", values_to = "na_count") %>%
++   filter(na_count > 0)
+> 
+> if (nrow(missing_values_per_column) > 0) {
++   print("Columns with Missing Values:")
++   print(missing_values_per_column)
++ } else {
++   print("No missing values found in any column.")
++ }
+[1] "No missing values found in any column."
+> # Check for duplicate rows
+> duplicate_rows <- sum(duplicated(df))
+> print(paste("Total Duplicate Rows:", duplicate_rows))
+[1] "Total Duplicate Rows: 0"
+> df_clean <- df %>%
++   mutate(obs = as.Date(obs, format = "%d/%m/%Y"))
+> 
+> # Find the minimum (start) and maximum (end) date in the column
+> start_date <- min(df_clean$obs, na.rm = TRUE)
+> end_date <- max(df_clean$obs, na.rm = TRUE)
+> 
+> # Print the results
+> print("--- Dataset Date Range ---")
+[1] "--- Dataset Date Range ---"
+> print(paste("Start Date:", start_date))
+[1] "Start Date: 2016-06-25"
+> print(paste("End Date:", end_date))
+[1] "End Date: 2018-12-29"
+> 

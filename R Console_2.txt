@@ -1,0 +1,257 @@
+
+R version 4.5.2 (2025-10-31) -- "[Not] Part in a Rumble"
+Copyright (C) 2025 The R Foundation for Statistical Computing
+Platform: aarch64-apple-darwin20
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+[R.app GUI 1.82 (8556) aarch64-apple-darwin20]
+
+[History restored from /Users/srikanthkv/.Rapp.history]
+
+> # ==============================================================================
+> # STEP 1: Setup and Load Data
+> # ==============================================================================
+> 
+> # Load necessary libraries. Run install.packages("tidyverse") and install.packages("broom") 
+> # if you haven't already.
+> library(tidyverse)
+── Attaching core tidyverse packages ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── tidyverse 2.0.0 ──
+✔ dplyr     1.1.4     ✔ readr     2.1.5
+✔ forcats   1.0.1     ✔ stringr   1.6.0
+✔ ggplot2   4.0.0     ✔ tibble    3.3.0
+✔ lubridate 1.9.4     ✔ tidyr     1.3.1
+✔ purrr     1.2.0     
+── Conflicts ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── tidyverse_conflicts() ──
+✖ dplyr::filter() masks stats::filter()
+✖ dplyr::lag()    masks stats::lag()
+ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
+> library(broom)
+> 
+> # Load the dataset
+> df <- read_csv("/Users/srikanthkv/Desktop/Ebiquity/Ebiquity_Dairy_Dataset.csv")
+Rows: 132 Columns: 69                                                                                                                                                                                              
+── Column specification ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Delimiter: ","
+chr  (1): obs
+dbl (68): LowFat Campaign A TVRs, LowFat Campaign B TVRs, Regular Campaign B TVRs, Regular Campaign E TVRs, Regular Campaign D TVRs, Regular Campaign C TVRs, Regular Campaign A TVRs, Regular Campaign F TVRs, L...
+
+ℹ Use `spec()` to retrieve the full column specification for this data.
+ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
+> 
+> # Convert the 'obs' column (date) to a proper Date type
+> df <- df %>%
++   mutate(obs = as.Date(obs, format = "%d/%m/%Y"))
+> 
+> print("Step 1 Complete: Data loaded and date column formatted.")
+[1] "Step 1 Complete: Data loaded and date column formatted."
+> 
+> 
+> # ==============================================================================
+> # STEP 2: Data Preparation and Aggregation
+> # (Creating metrics for both visualization and regression)
+> # ==============================================================================
+> 
+> df_model <- df %>%
++   mutate(
++     # A. Aggregated Total Volume by Variant (For Visualization)
++     LowFat_Total_Volume  = `LowFat Volume 1` + `LowFat Volume 2`,
++     Regular_Total_Volume = `Regular Volume 1` + `Regular Volume 2`,
++     Premium_Total_Volume = `Premium Volume 1` + `Premium Volume 2`,
++ 
++     # B. Total Regular Spend (Sum of all campaign spends for Regular) (For Regression RHS)
++     Regular_Total_Spend = `Regular Campaign B Spend` + `Regular Campaign E Spend` +
++                           `Regular Campaign D Spend` + `Regular Campaign C Spend` +
++                           `Regular Campaign A Spend` + `Regular Campaign F Spend`,
++ 
++     # C. Log-Transform Sales Units (LHS) for stability in regression (log(Units + 1))
++     log_Regular_Units_1 = log(`Regular Units 1` + 1),
++     log_Regular_Units_2 = log(`Regular Units 2` + 1),
++ 
++     # D. Log-Transform Feature Promotion Count (RHS) for elasticity interpretation
++     log_Regular_Feature_1 = log(`Regular Feature 1` + 1),
++     log_Regular_Feature_2 = log(`Regular Feature 2` + 1)
++   )
+> 
+> print("Step 2 Complete: Aggregated Spend and Log-Transformed Units/Features created.")
+[1] "Step 2 Complete: Aggregated Spend and Log-Transformed Units/Features created."
+> 
+> 
+> # ==============================================================================
+> # STEP 3: Landscaping Visualization A - Volume Trend over Time
+> # (Shows which variant is the volume leader and seasonality)
+> # ==============================================================================
+> 
+> # Reshape data into 'long' format for ggplot
+> df_volume_long <- df_model %>%
++   select(obs, ends_with("_Total_Volume")) %>%
++   pivot_longer(
++     cols = ends_with("_Total_Volume"),
++     names_to = "Variant",
++     values_to = "Volume"
++   ) %>%
++   mutate(Variant = str_replace(Variant, "_Total_Volume", ""))
+> 
+> # Create and display the plot
+> volume_trend_plot <- ggplot(df_volume_long, aes(x = obs, y = Volume, color = Variant)) +
++   geom_line(linewidth = 1) +
++   labs(
++     title = "Weekly Sales Volume Trend by Product Variant",
++     x = "Date",
++     y = "Total Volume Sold (Units)"
++   ) +
++   theme_minimal() +
++   scale_color_manual(values = c("LowFat" = "#3498db", "Regular" = "#2ecc71", "Premium" = "#9b59b6")) +
++   theme(plot.title = element_text(face = "bold"))
+> 
+> ggsave("volume_trend_plot.png", plot = volume_trend_plot, width = 10, height = 6)
+> print("Step 3 Complete: Volume Trend Plot generated and saved.")
+[1] "Step 3 Complete: Volume Trend Plot generated and saved."
+> print(volume_trend_plot) # This line displays the plot
+> 
+> 
+> # ==============================================================================
+> # STEP 4: Landscaping Visualization B - Average Volume Split by Retailer
+> # (Shows R1 is the primary channel for scale)
+> # ==============================================================================
+> 
+> # Reshape volume data by retailer (FIX: Explicitly selecting only product volume columns)
+> df_retailer_volume <- df_model %>%
++   select(
++     obs,
++     starts_with("LowFat Volume"),
++     starts_with("Regular Volume"),
++     starts_with("Premium Volume")
++   ) %>%
++   pivot_longer(
++     cols = -obs,
++     names_to = "Metric",
++     values_to = "Volume"
++   ) %>%
++   separate(Metric, into = c("Variant", "Type", "Retailer"), sep = " ") %>%
++   mutate(
++     Retailer = case_when(
++       Retailer == "1" ~ "R1 (Big Retailer)",
++       Retailer == "2" ~ "R2 (Small Retailer)",
++       TRUE ~ Retailer
++     )
++   )
+> 
+> # Calculate Mean Volume for the Bar Chart
+> mean_volume_split <- df_retailer_volume %>%
++   group_by(Variant, Retailer) %>%
++   summarise(
++     Avg_Volume = mean(Volume, na.rm = TRUE),
++     .groups = 'drop'
++   )
+> 
+> # Create and display the plot
+> volume_split_plot <- ggplot(mean_volume_split, aes(x = Variant, y = Avg_Volume, fill = Retailer)) +
++   geom_bar(stat = "identity", position = "dodge") +
++   labs(
++     title = "Average Weekly Volume Split: Variant vs. Retailer",
++     x = "Product Variant",
++     y = "Average Weekly Volume (Units)"
++   ) +
++   theme_minimal() +
++   scale_fill_manual(values = c("R1 (Big Retailer)" = "#2980b9", "R2 (Small Retailer)" = "#e74c3c")) +
++   theme(plot.title = element_text(face = "bold"))
+> 
+> ggsave("volume_split_plot.png", plot = volume_split_plot, width = 8, height = 6)
+> print("Step 4 Complete: Retailer Split Plot generated and saved.")
+[1] "Step 4 Complete: Retailer Split Plot generated and saved."
+> print(volume_split_plot) # This line displays the plot
+> 
+> # STEP 5: Econometrics - Multiple Linear Regression for Regular Sales
+> # (Comparing TV Spend (Awareness) vs. Feature (Conversion))
+> # ==============================================================================
+> 
+> # Model 1: Big Retailer (R1) - Units 1
+> # LHS: Log(Regular Units 1) ~ RHS: Regular Total Spend + Log(Regular Feature 1)
+> model_r1 <- lm(log_Regular_Units_1 ~ Regular_Total_Spend + log_Regular_Feature_1, data = df_model)
+> print("\n--- Model 1 (R1 - Big Retailer) Summary ---")
+[1] "\n--- Model 1 (R1 - Big Retailer) Summary ---"
+> print(summary(model_r1))
+
+Call:
+lm(formula = log_Regular_Units_1 ~ Regular_Total_Spend + log_Regular_Feature_1, 
+    data = df_model)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-1.4419 -0.7379 -0.2405  0.8711  2.0871 
+
+Coefficients:
+                        Estimate Std. Error t value Pr(>|t|)    
+(Intercept)            1.179e+01  1.423e-01  82.852  < 2e-16 ***
+Regular_Total_Spend   -1.059e-06  5.340e-07  -1.984  0.04937 *  
+log_Regular_Feature_1  1.959e-01  6.009e-02   3.260  0.00143 ** 
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Residual standard error: 0.9267 on 129 degrees of freedom
+Multiple R-squared:  0.09398,	Adjusted R-squared:  0.07993 
+F-statistic:  6.69 on 2 and 129 DF,  p-value: 0.00172
+
+> 
+> # Model 2: Small Retailer (R2) - Units 2
+> # LHS: Log(Regular Units 2) ~ RHS: Regular Total Spend + Log(Regular Feature 2)
+> model_r2 <- lm(log_Regular_Units_2 ~ Regular_Total_Spend + log_Regular_Feature_2, data = df_model)
+> print("\n--- Model 2 (R2 - Small Retailer) Summary ---")
+[1] "\n--- Model 2 (R2 - Small Retailer) Summary ---"
+> print(summary(model_r2))
+
+Call:
+lm(formula = log_Regular_Units_2 ~ Regular_Total_Spend + log_Regular_Feature_2, 
+    data = df_model)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-1.16572 -0.49345 -0.26687 -0.01156  2.26073 
+
+Coefficients:
+                       Estimate Std. Error t value Pr(>|t|)    
+(Intercept)           1.049e+01  1.304e-01  80.444  < 2e-16 ***
+Regular_Total_Spend   2.637e-07  4.934e-07   0.535    0.594    
+log_Regular_Feature_2 3.139e-01  4.669e-02   6.724 5.17e-10 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Residual standard error: 0.8603 on 129 degrees of freedom
+Multiple R-squared:   0.26,	Adjusted R-squared:  0.2486 
+F-statistic: 22.67 on 2 and 129 DF,  p-value: 3.662e-09
+
+> 
+> # Tidy the results for easy comparison (useful for presentation table)
+> combined_results <- bind_rows(
++   tidy(model_r1) %>% filter(term %in% c("Regular_Total_Spend", "log_Regular_Feature_1")) %>% mutate(Retailer = "R1 (Big)"),
++   tidy(model_r2) %>% filter(term %in% c("Regular_Total_Spend", "log_Regular_Feature_2")) %>% mutate(Retailer = "R2 (Small)")
++ ) %>%
++   select(Retailer, term, estimate, p.value)
+> 
+> print("\n--- Comparative Regression Coefficients ---")
+[1] "\n--- Comparative Regression Coefficients ---"
+> print(combined_results)
+# A tibble: 4 × 4
+  Retailer   term                      estimate  p.value
+  <chr>      <chr>                        <dbl>    <dbl>
+1 R1 (Big)   Regular_Total_Spend   -0.00000106  4.94e- 2
+2 R1 (Big)   log_Regular_Feature_1  0.196       1.43e- 3
+3 R2 (Small) Regular_Total_Spend    0.000000264 5.94e- 1
+4 R2 (Small) log_Regular_Feature_2  0.314       5.17e-10
+> 
+> print("\nStep 5 Complete: Regression models built and coefficients compared.")
+[1] "\nStep 5 Complete: Regression models built and coefficients compared."
+> 

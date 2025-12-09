@@ -1,0 +1,1753 @@
+
+R version 4.5.2 (2025-10-31) -- "[Not] Part in a Rumble"
+Copyright (C) 2025 The R Foundation for Statistical Computing
+Platform: aarch64-apple-darwin20
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+[R.app GUI 1.82 (8556) aarch64-apple-darwin20]
+
+[History restored from /Users/srikanthkv/.Rapp.history]
+
+> # ==============================================================================
+> # STEP 1: Setup and Load Data
+> # (Assuming this step has been run successfully)
+> # ==============================================================================
+> 
+> # Load necessary libraries. Run install.packages("tidyverse") and install.packages("broom") 
+> # if you haven't already.
+> library(tidyverse)
+── Attaching core tidyverse packages ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── tidyverse 2.0.0 ──
+✔ dplyr     1.1.4     ✔ readr     2.1.5
+✔ forcats   1.0.1     ✔ stringr   1.6.0
+✔ ggplot2   4.0.0     ✔ tibble    3.3.0
+✔ lubridate 1.9.4     ✔ tidyr     1.3.1
+✔ purrr     1.2.0     
+── Conflicts ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── tidyverse_conflicts() ──
+✖ dplyr::filter() masks stats::filter()
+✖ dplyr::lag()    masks stats::lag()
+ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
+> library(broom)
+> 
+> # Load the dataset
+> df <- read_csv("/Users/srikanthkv/Desktop/Ebiquity/Ebiquity_Dairy_Dataset.csv")
+Rows: 132 Columns: 69                                                                                                                                                                                              
+── Column specification ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Delimiter: ","
+chr  (1): obs
+dbl (68): LowFat Campaign A TVRs, LowFat Campaign B TVRs, Regular Campaign B TVRs, Regular Campaign E TVRs, Regular Campaign D TVRs, Regular Campaign C TVRs, Regular Campaign A TVRs, Regular Campaign F TVRs, L...
+
+ℹ Use `spec()` to retrieve the full column specification for this data.
+ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
+> 
+> # Convert the 'obs' column (date) to a proper Date type
+> df <- df %>%
++   mutate(obs = as.Date(obs, format = "%d/%m/%Y"))
+> 
+> print("Step 1 Complete: Data loaded and date column formatted.")
+[1] "Step 1 Complete: Data loaded and date column formatted."
+> 
+> 
+> # ==============================================================================
+> # STEP 2: Data Preparation and Aggregation (Metrics for Q1 & Q2)
+> # ==============================================================================
+> 
+> df_model <- df %>%
++   mutate(
++     # A. Aggregated Total Volume by Variant (For Visualization)
++     LowFat_Total_Volume  = `LowFat Volume 1` + `LowFat Volume 2`,
++     Regular_Total_Volume = `Regular Volume 1` + `Regular Volume 2`,
++     Premium_Total_Volume = `Premium Volume 1` + `Premium Volume 2`,
++ 
++     # B. Total Regular Spend (Sum of all campaign spends for Regular) (For Regression RHS)
++     Regular_Total_Spend = `Regular Campaign B Spend` + `Regular Campaign E Spend` +
++                           `Regular Campaign D Spend` + `Regular Campaign C Spend` +
++                           `Regular Campaign A Spend` + `Regular Campaign F Spend`,
++ 
++     # C. Log-Transform Sales Units (LHS) for stability in regression (log(Units + 1))
++     log_Regular_Units_1 = log(`Regular Units 1` + 1),
++     log_Regular_Units_2 = log(`Regular Units 2` + 1),
++ 
++     # D. Log-Transform Feature Promotion Count (RHS) for elasticity interpretation
++     log_Regular_Feature_1 = log(`Regular Feature 1` + 1),
++     log_Regular_Feature_2 = log(`Regular Feature 2` + 1)
++   )
+> 
+> print("Step 2 Complete: Aggregated Spend and Log-Transformed Units/Features created.")
+[1] "Step 2 Complete: Aggregated Spend and Log-Transformed Units/Features created."
+> 
+> 
+> # ==============================================================================
+> # STEP 3: Landscaping Visualization A - Volume Trend over Time (Q1)
+> # ==============================================================================
+> 
+> # Reshape data into 'long' format for ggplot
+> df_volume_long <- df_model %>%
++   select(obs, ends_with("_Total_Volume")) %>%
++   pivot_longer(
++     cols = ends_with("_Total_Volume"),
++     names_to = "Variant",
++     values_to = "Volume"
++   ) %>%
++   mutate(Variant = str_replace(Variant, "_Total_Volume", ""))
+> 
+> # Create and display the plot
+> volume_trend_plot <- ggplot(df_volume_long, aes(x = obs, y = Volume, color = Variant)) +
++   geom_line(linewidth = 1) +
++   labs(
++     title = "Weekly Sales Volume Trend by Product Variant",
++     x = "Date",
++     y = "Total Volume Sold (Units)"
++   ) +
++   theme_minimal() +
++   scale_color_manual(values = c("LowFat" = "#3498db", "Regular" = "#2ecc71", "Premium" = "#9b59b6")) +
++   theme(plot.title = element_text(face = "bold"))
+> 
+> ggsave("volume_trend_plot.png", plot = volume_trend_plot, width = 10, height = 6)
+> # print("Step 3 Complete: Volume Trend Plot generated and saved.")
+> # print(volume_trend_plot)
+> 
+> 
+> # ==============================================================================
+> # STEP 4: Landscaping Visualization B - Average Volume Split by Retailer (Q1)
+> # ==============================================================================
+> 
+> # Reshape volume data by retailer (FIX: Explicitly selecting only product volume columns)
+> df_retailer_volume <- df_model %>%
++   select(
++     obs,
++     starts_with("LowFat Volume"),
++     starts_with("Regular Volume"),
++     starts_with("Premium Volume")
++   ) %>%
++   pivot_longer(
++     cols = -obs,
++     names_to = "Metric",
++     values_to = "Volume"
++   ) %>%
++   separate(Metric, into = c("Variant", "Type", "Retailer"), sep = " ") %>%
++   mutate(
++     Retailer = case_when(
++       Retailer == "1" ~ "R1 (Big Retailer)",
++       Retailer == "2" ~ "R2 (Small Retailer)",
++       TRUE ~ Retailer
++     )
++   )
+> 
+> # Calculate Mean Volume for the Bar Chart
+> mean_volume_split <- df_retailer_volume %>%
++   group_by(Variant, Retailer) %>%
++   summarise(
++     Avg_Volume = mean(Volume, na.rm = TRUE),
++     .groups = 'drop'
++   )
+> 
+> # Create and display the plot
+> volume_split_plot <- ggplot(mean_volume_split, aes(x = Variant, y = Avg_Volume, fill = Retailer)) +
++   geom_bar(stat = "identity", position = "dodge") +
++   labs(
++     title = "Average Weekly Volume Split: Variant vs. Retailer",
++     x = "Product Variant",
++     y = "Average Weekly Volume (Units)"
++   ) +
++   theme_minimal() +
++   scale_fill_manual(values = c("R1 (Big Retailer)" = "#2980b9", "R2 (Small Retailer)" = "#e74c3c")) +
++   theme(plot.title = element_text(face = "bold"))
+> 
+> ggsave("volume_split_plot.png", plot = volume_split_plot, width = 8, height = 6)
+> # print("Step 4 Complete: Retailer Split Plot generated and saved.")
+> # print(volume_split_plot)
+> 
+> 
+> # ==============================================================================
+> # STEP 5: Econometrics - Multiple Linear Regression for Regular Sales (Q1)
+> # ==============================================================================
+> 
+> # Model 1: Big Retailer (R1) - Units 1
+> model_r1_q1 <- lm(log_Regular_Units_1 ~ Regular_Total_Spend + log_Regular_Feature_1, data = df_model)
+> 
+> # Model 2: Small Retailer (R2) - Units 2
+> model_r2_q1 <- lm(log_Regular_Units_2 ~ Regular_Total_Spend + log_Regular_Feature_2, data = df_model)
+> 
+> # Tidy the results for easy comparison (useful for presentation table)
+> combined_results_q1 <- bind_rows(
++   tidy(model_r1_q1) %>% filter(term %in% c("Regular_Total_Spend", "log_Regular_Feature_1")) %>% mutate(Retailer = "R1 (Big)"),
++   tidy(model_r2_q1) %>% filter(term %in% c("Regular_Total_Spend", "log_Regular_Feature_2")) %>% mutate(Retailer = "R2 (Small)")
++ ) %>%
++   select(Retailer, term, estimate, p.value)
+> 
+> # print("\nStep 5 Complete: Q1 Regression models built and coefficients compared.")
+> 
+> 
+> # ==============================================================================
+> # STEP 6: Data Preparation for Pricing (Q2)
+> # (Calculate ASP, Price Index, and Market Price Elasticity factor)
+> # ==============================================================================
+> 
+> df_model <- df_model %>%
++   mutate(
++     # Calculate Average Selling Price (ASP) for Regular in each retailer
++     Regular_ASP_1 = `Regular Value 1` / `Regular Volume 1`,
++     Regular_ASP_2 = `Regular Value 2` / `Regular Volume 2`,
++ 
++     # Calculate Price Index (Brand ASP relative to Market Price)
++     # Market Value 1 is the market average price for R1
++     Regular_Price_Index_1 = Regular_ASP_1 / `Market Value 1`,
++     Regular_Price_Index_2 = Regular_ASP_2 / `Market Value 2`,
++ 
++     # Log-transform the Price Index (RHS for regression)
++     log_Regular_Price_Index_1 = log(Regular_Price_Index_1),
++     log_Regular_Price_Index_2 = log(Regular_Price_Index_2),
++ 
++     # Log-transform the Market Value (RHS for regression)
++     log_Market_Value_1 = log(`Market Value 1`),
++     log_Market_Value_2 = log(`Market Value 2`)
++   ) %>%
++   # Remove rows where log transformations resulted in -Inf (usually from Volume=0)
++   filter(is.finite(log_Regular_Price_Index_1) & is.finite(log_Regular_Price_Index_2))
+> 
+> print("Step 6 Complete: ASP, Price Index, and Market Price metrics created.")
+[1] "Step 6 Complete: ASP, Price Index, and Market Price metrics created."
+> 
+> 
+> # ==============================================================================
+> # STEP 7: Landscaping Visualization C - Price Index Trend over Time (Q2)
+> # (Shows how price competitiveness changes)
+> # ==============================================================================
+> 
+> # Reshape Price Index data for ggplot
+> df_price_long <- df_model %>%
++   select(obs, Regular_Price_Index_1, Regular_Price_Index_2) %>%
++   pivot_longer(
++     cols = starts_with("Regular_Price_Index"),
++     names_to = "Retailer",
++     values_to = "Price_Index"
++   ) %>%
++   mutate(
++     Retailer = case_when(
++       Retailer == "Regular_Price_Index_1" ~ "R1 (Big Retailer)",
++       Retailer == "Regular_Price_Index_2" ~ "R2 (Small Retailer)",
++       TRUE ~ Retailer
++     )
++   )
+> 
+> # Create and display the plot
+> price_index_plot <- ggplot(df_price_long, aes(x = obs, y = Price_Index, color = Retailer)) +
++   geom_line(linewidth = 1) +
++   geom_hline(yintercept = 1, linetype = "dashed", color = "black", linewidth = 0.5) +
++   labs(
++     title = "Regular Product Price Competitiveness Over Time (Price Index)",
++     subtitle = "Index > 1.0 = Priced Above Market; Index < 1.0 = Priced Below Market",
++     x = "Date",
++     y = "Price Index (Brand ASP / Market Value)"
++   ) +
++   theme_minimal() +
++   scale_color_manual(values = c("R1 (Big Retailer)" = "#2980b9", "R2 (Small Retailer)" = "#e74c3c")) +
++   theme(plot.title = element_text(face = "bold"))
+> 
+> ggsave("price_index_plot.png", plot = price_index_plot, width = 10, height = 6)
+> print("Step 7 Complete: Price Index Trend Plot generated and saved.")
+[1] "Step 7 Complete: Price Index Trend Plot generated and saved."
+> print(price_index_plot)
+> g_Regular_Price_Index_2", "log_Market_Value_2")) %>% mutate(Retailer = "R2 (Small)")
+Error: unexpected string constant in "g_Regular_Price_Index_2", ""
+> ) %>%
+Error: unexpected ')' in ")"
+>   select(Retailer, term, estimate, p.value)
+Error: object 'Retailer' not found
+> 
+> print("\n--- Comparative Price & Market Elasticities (Q2) ---")model_r1_q2 <- lm(
+Error: unexpected symbol in "print("\n--- Comparative Price & Market Elasticities (Q2) ---")model_r1_q2"
+>     log_Regular_Units_1 ~ log_Regular_Price_Index_1 + log_Regular_Feature_1 + log_Market_Value_1,
+Error: unexpected ',' in "    log_Regular_Units_1 ~ log_Regular_Price_Index_1 + log_Regular_Feature_1 + log_Market_Value_1,"
+>     data = df_model
+> )
+Error: unexpected ')' in ")"
+> print("\n--- Model 3 (R1 - Big Retailer) Price Elasticity Summary ---")
+[1] "\n--- Model 3 (R1 - Big Retailer) Price Elasticity Summary ---"
+> print(summary(model_r1_q2))
+Error: object 'model_r1_q2' not found
+> 
+> # Model 4: Small Retailer (R2) - Units 2 (Q2 Pricing Model)
+> # LHS: log(Units) ~ RHS: log(Price Index) + log(Feature) + log(Market Value)
+> model_r2_q2 <- lm(
++     log_Regular_Units_2 ~ log_Regular_Price_Index_2 + log_Regular_Feature_2 + log_Market_Value_2,
++     data = df_model
++ )
+> print("\n--- Model 4 (R2 - Small Retailer) Price Elasticity Summary ---")
+[1] "\n--- Model 4 (R2 - Small Retailer) Price Elasticity Summary ---"
+> print(summary(model_r2_q2))
+
+Call:
+lm(formula = log_Regular_Units_2 ~ log_Regular_Price_Index_2 + 
+    log_Regular_Feature_2 + log_Market_Value_2, data = df_model)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-0.87066 -0.16451  0.00099  0.16675  0.71223 
+
+Coefficients:
+                          Estimate Std. Error t value Pr(>|t|)    
+(Intercept)               -4.15262    4.32445  -0.960 0.338732    
+log_Regular_Price_Index_2 -3.63241    0.11248 -32.294  < 2e-16 ***
+log_Regular_Feature_2      0.06360    0.01694   3.755 0.000262 ***
+log_Market_Value_2        -2.14063    0.31045  -6.895  2.2e-10 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Residual standard error: 0.2793 on 128 degrees of freedom
+Multiple R-squared:  0.9226,	Adjusted R-squared:  0.9208 
+F-statistic: 508.6 on 3 and 128 DF,  p-value: < 2.2e-16
+
+> 
+> # Tidy the results for easy comparison
+> combined_results_q2 <- bind_rows(
++   tidy(model_r1_q2) %>% filter(term %in% c("log_Regular_Price_Index_1", "log_Market_Value_1")) %>% mutate(Retailer = "R1 (Big)"),
++   tidy(model_r2_q2) %>% filter(term %in% c("lo
++ print(combined_results_q2)
++ 
++ print("\nStep 8 Complete: Q2 Regression models built and price elasticities compared.")
+Error: unexpected '\\' in:
+"
+print("\"
+> model_r1_q2 <- lm(
++     log_Regular_Units_1 ~ log_Regular_Price_Index_1 + log_Regular_Feature_1 + log_Market_Value_1,
++     data = df_model
++ )
+> print("\n--- Model 3 (R1 - Big Retailer) Price Elasticity Summary ---")
+[1] "\n--- Model 3 (R1 - Big Retailer) Price Elasticity Summary ---"
+> print(summary(model_r1_q2))
+
+Call:
+lm(formula = log_Regular_Units_1 ~ log_Regular_Price_Index_1 + 
+    log_Regular_Feature_1 + log_Market_Value_1, data = df_model)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-0.91094 -0.22576 -0.04541  0.22873  0.86773 
+
+Coefficients:
+                          Estimate Std. Error t value Pr(>|t|)    
+(Intercept)                0.73140    5.17131   0.141    0.888    
+log_Regular_Price_Index_1 -3.42250    0.13413 -25.517  < 2e-16 ***
+log_Regular_Feature_1      0.01067    0.02462   0.434    0.665    
+log_Market_Value_1        -2.27679    0.37152  -6.128 1.02e-08 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Residual standard error: 0.3669 on 128 degrees of freedom
+Multiple R-squared:  0.8591,	Adjusted R-squared:  0.8557 
+F-statistic:   260 on 3 and 128 DF,  p-value: < 2.2e-16
+
+> 
+> # Model 4: Small Retailer (R2) - Units 2 (Q2 Pricing Model)
+> # LHS: log(Units) ~ RHS: log(Price Index) + log(Feature) + log(Market Value)
+> model_r2_q2 <- lm(
++     log_Regular_Units_2 ~ log_Regular_Price_Index_2 + log_Regular_Feature_2 + log_Market_Value_2,
++     data = df_model
++ )
+> print("\n--- Model 4 (R2 - Small Retailer) Price Elasticity Summary ---")
+[1] "\n--- Model 4 (R2 - Small Retailer) Price Elasticity Summary ---"
+> print(summary(model_r2_q2))
+
+Call:
+lm(formula = log_Regular_Units_2 ~ log_Regular_Price_Index_2 + 
+    log_Regular_Feature_2 + log_Market_Value_2, data = df_model)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-0.87066 -0.16451  0.00099  0.16675  0.71223 
+
+Coefficients:
+                          Estimate Std. Error t value Pr(>|t|)    
+(Intercept)               -4.15262    4.32445  -0.960 0.338732    
+log_Regular_Price_Index_2 -3.63241    0.11248 -32.294  < 2e-16 ***
+log_Regular_Feature_2      0.06360    0.01694   3.755 0.000262 ***
+log_Market_Value_2        -2.14063    0.31045  -6.895  2.2e-10 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Residual standard error: 0.2793 on 128 degrees of freedom
+Multiple R-squared:  0.9226,	Adjusted R-squared:  0.9208 
+F-statistic: 508.6 on 3 and 128 DF,  p-value: < 2.2e-16
+
+> 
+> # Tidy the results for easy comparison
+> combined_results_q2 <- bind_rows(
++   tidy(model_r1_q2) %>% filter(term %in% c("log_Regular_Price_Index_1", "log_Market_Value_1")) %>% mutate(Retailer = "R1 (Big)"),
++   tidy(model_r2_q2) %>% filter(term %in% c("log_Regular_Price_Index_2", "log_Market_Value_2")) %>% mutate(Retailer = "R2 (Small)")
++ ) %>%
++   select(Retailer, term, estimate, p.value)
+> 
+> print("\n--- Comparative Price & Market Elasticities (Q2) ---")
+[1] "\n--- Comparative Price & Market Elasticities (Q2) ---"
+> print(combined_results_q2)
+# A tibble: 4 × 4
+  Retailer   term                      estimate  p.value
+  <chr>      <chr>                        <dbl>    <dbl>
+1 R1 (Big)   log_Regular_Price_Index_1    -3.42 4.85e-52
+2 R1 (Big)   log_Market_Value_1           -2.28 1.02e- 8
+3 R2 (Small) log_Regular_Price_Index_2    -3.63 2.23e-63
+4 R2 (Small) log_Market_Value_2           -2.14 2.20e-10
+> 
+> print("\nStep 8 Complete: Q2 Regression models built and price elasticities compared.")
+[1] "\nStep 8 Complete: Q2 Regression models built and price elasticities compared."
+> df_model <- df_model %>%
++   mutate(
++     # Log-transform Distribution (Presence on shelf)
++     log_Regular_Distribution_1 = log(`Regular Distribution 1` + 1),
++     log_Regular_Distribution_2 = log(`Regular Distribution 2` + 1),
++ 
++     # Log-transform Display (In-store visibility, e.g., end-cap)
++     log_Regular_Display_1 = log(`Regular Display 1` + 1),
++     log_Regular_Display_2 = log(`Regular Display 2` + 1),
++ 
++     # Log-transform Multibuy (e.g., 2 for $5)
++     log_Regular_Multibuy_1 = log(`Regular Multibuy 1` + 1),
++     log_Regular_Multibuy_2 = log(`Regular Multibuy 2` + 1)
++     
++     # We already have: log_Regular_Feature, log_Regular_Price_Index, log_Market_Value
++   )
+> 
+> print("Step 9 Complete: All promotional drivers (Distribution, Display, Multibuy) log-transformed.")
+[1] "Step 9 Complete: All promotional drivers (Distribution, Display, Multibuy) log-transformed."
+> model_r1_q3_full <- lm(
++     log_Regular_Units_1 ~ log_Regular_Price_Index_1 + log_Market_Value_1 + Regular_Total_Spend +
++                           log_Regular_Feature_1 + log_Regular_Display_1 + log_Regular_Multibuy_1 +
++                           log_Regular_Distribution_1,
++     data = df_model
++ )
+> print("\n--- Model 5 (R1 - Big Retailer) FULL Promotional Success Summary ---")
+[1] "\n--- Model 5 (R1 - Big Retailer) FULL Promotional Success Summary ---"
+> print(summary(model_r1_q3_full))
+
+Call:
+lm(formula = log_Regular_Units_1 ~ log_Regular_Price_Index_1 + 
+    log_Market_Value_1 + Regular_Total_Spend + log_Regular_Feature_1 + 
+    log_Regular_Display_1 + log_Regular_Multibuy_1 + log_Regular_Distribution_1, 
+    data = df_model)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-0.75635 -0.16964  0.00986  0.16420  0.76336 
+
+Coefficients:
+                             Estimate Std. Error t value Pr(>|t|)    
+(Intercept)                 6.279e+01  1.782e+01   3.523 0.000598 ***
+log_Regular_Price_Index_1  -2.731e+00  1.534e-01 -17.801  < 2e-16 ***
+log_Market_Value_1         -1.605e+00  3.099e-01  -5.178 8.80e-07 ***
+Regular_Total_Spend        -3.873e-07  1.721e-07  -2.250 0.026201 *  
+log_Regular_Feature_1       3.800e-02  1.903e-02   1.997 0.048048 *  
+log_Regular_Display_1       2.761e-01  4.463e-02   6.188 8.15e-09 ***
+log_Regular_Multibuy_1      6.661e-02  2.200e-02   3.028 0.002996 ** 
+log_Regular_Distribution_1 -1.381e+01  3.725e+00  -3.707 0.000315 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Residual standard error: 0.2764 on 124 degrees of freedom
+Multiple R-squared:  0.9225,	Adjusted R-squared:  0.9181 
+F-statistic: 210.9 on 7 and 124 DF,  p-value: < 2.2e-16
+
+> 
+> # Model 6: Small Retailer (R2) - FULL SUCCESS MODEL
+> # LHS: log(Units) ~ RHS: Price + Market + Spend + Feature + Display + Multibuy + Distribution
+> model_r2_q3_full <- lm(
++     log_Regular_Units_2 ~ log_Regular_Price_Index_2 + log_Market_Value_2 + Regular_Total_Spend +
++                           log_Regular_Feature_2 + log_Regular_Display_2 + log_Regular_Multibuy_2 +
++                           log_Regular_Distribution_2,
++     data = df_model
++ )
+> print("\n--- Model 6 (R2 - Small Retailer) FULL Promotional Success Summary ---")
+[1] "\n--- Model 6 (R2 - Small Retailer) FULL Promotional Success Summary ---"
+> print(summary(model_r2_q3_full))
+
+Call:
+lm(formula = log_Regular_Units_2 ~ log_Regular_Price_Index_2 + 
+    log_Market_Value_2 + Regular_Total_Spend + log_Regular_Feature_2 + 
+    log_Regular_Display_2 + log_Regular_Multibuy_2 + log_Regular_Distribution_2, 
+    data = df_model)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-0.88751 -0.12535 -0.01671  0.15690  0.66626 
+
+Coefficients:
+                             Estimate Std. Error t value Pr(>|t|)    
+(Intercept)                -1.629e+01  9.359e+00  -1.741 0.084181 .  
+log_Regular_Price_Index_2  -3.376e+00  1.272e-01 -26.534  < 2e-16 ***
+log_Market_Value_2         -1.989e+00  2.999e-01  -6.632 9.17e-10 ***
+Regular_Total_Spend        -1.553e-07  1.548e-07  -1.003 0.317942    
+log_Regular_Feature_2       3.860e-03  2.231e-02   0.173 0.862953    
+log_Regular_Display_2       7.399e-01  4.112e-01   1.800 0.074356 .  
+log_Regular_Multibuy_2      7.817e-02  2.176e-02   3.592 0.000471 ***
+log_Regular_Distribution_2  2.866e+00  1.797e+00   1.595 0.113214    
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Residual standard error: 0.2666 on 124 degrees of freedom
+Multiple R-squared:  0.9317,	Adjusted R-squared:  0.9279 
+F-statistic: 241.7 on 7 and 124 DF,  p-value: < 2.2e-16
+
+> combined_results_q3 <- bind_rows(
++   tidy(model_r1_q3_full) %>% 
++     filter(term %in% c("log_Regular_Price_Index_1", "log_Regular_Feature_1", "log_Regular_Display_1", 
++                        "log_Regular_Multibuy_1", "log_Regular_Distribution_1")) %>% 
++     mutate(Retailer = "R1 (Big)"),
++   tidy(model_r2_q3_full) %>% 
++     filter(term %in% c("log_Regular_Price_Index_2", "log_Regular_Feature_2", "log_Regular_Display_2", 
++                        "log_Regular_Multibuy_2", "log_Regular_Distribution_2")) %>% 
++     mutate(Retailer = "R2 (Small)")
++ ) %>%
++   select(Retailer, term, estimate, p.value)
+> 
+> print("\n--- Comparative Promotional Success Factors (Q3) ---")
+[1] "\n--- Comparative Promotional Success Factors (Q3) ---"
+> print(combined_results_q3)
+# A tibble: 10 × 4
+   Retailer   term                        estimate  p.value
+   <chr>      <chr>                          <dbl>    <dbl>
+ 1 R1 (Big)   log_Regular_Price_Index_1   -2.73    5.89e-36
+ 2 R1 (Big)   log_Regular_Feature_1        0.0380  4.80e- 2
+ 3 R1 (Big)   log_Regular_Display_1        0.276   8.15e- 9
+ 4 R1 (Big)   log_Regular_Multibuy_1       0.0666  3.00e- 3
+ 5 R1 (Big)   log_Regular_Distribution_1 -13.8     3.15e- 4
+ 6 R2 (Small) log_Regular_Price_Index_2   -3.38    5.78e-53
+ 7 R2 (Small) log_Regular_Feature_2        0.00386 8.63e- 1
+ 8 R2 (Small) log_Regular_Display_2        0.740   7.44e- 2
+ 9 R2 (Small) log_Regular_Multibuy_2       0.0782  4.71e- 4
+10 R2 (Small) log_Regular_Distribution_2   2.87    1.13e- 1
+> 
+> print("\nStep 10 Complete: Q3 Full Promotional Success models built and compared.")
+[1] "\nStep 10 Complete: Q3 Full Promotional Success models built and compared."
+> regular_spend_cols <- c(
++   "Regular Campaign A Spend", "Regular Campaign B Spend", "Regular Campaign C Spend",
++   "Regular Campaign D Spend", "Regular Campaign E Spend", "Regular Campaign F Spend"
++ )
+> 
+> df_q4 <- df %>%
++   rowwise() %>%
++   mutate(Regular_Total_Spend = sum(across(all_of(regular_spend_cols)), na.rm = TRUE)) %>%
++   ungroup()
+> 
+> change_week <- df_q4$obs[which(df_q4$Regular_Total_Spend < 1000 & lag(df_q4$Regular_Total_Spend, 1) > 1000)][1]
+> spend_plot_q4 <- ggplot(df_q4, aes(x = obs, y = Regular_Total_Spend)) +
++   geom_line(linewidth = 1.2, color = "#2c3e50") +
++   # Add a vertical line to highlight the step change
++   geom_vline(xintercept = change_week, linetype = "dashed", color = "#e74c3c", linewidth = 1) +
++   # Add annotation for the change
++   annotate("text", x = change_week, y = max(df_q4$Regular_Total_Spend, na.rm = TRUE) * 0.8,
++            label = "Step Change: Spend Cut", hjust = -0.1, color = "#e74c3c", fontface = "bold") +
++   labs(
++     title = "Regular Product: Weekly Total Promotional Spend Trend",
++     subtitle = paste("Step Change observed around:", format(change_week, "%d %b %Y")),
++     x = "Date",
++     y = "Total Weekly Promotional Spend ($)"
++   ) +
++   theme_minimal(base_size = 14) +
++   scale_y_continuous(labels = scales::comma) +
++   theme(plot.title = element_text(face = "bold", size = 18),
++         axis.title = element_text(face = "bold"))
+> ggsave("spend_trend_q4.png", plot = spend_plot_q4, width = 10, height = 6)
+> 
+> print("Plot saved: spend_trend_q4.png. Run the plot variable to display the image and confirm the action.")
+[1] "Plot saved: spend_trend_q4.png. Run the plot variable to display the image and confirm the action."
+> print(spend_plot_q4)
+> print(spend_plot_q4)
+> library(lubridate)
+> regular_spend_cols <- c(
++   "Regular Campaign A Spend", "Regular Campaign B Spend", "Regular Campaign C Spend",
++   "Regular Campaign D Spend", "Regular Campaign E Spend", "Regular Campaign F Spend"
++ )
+> 
+> df_q4 <- df %>%
++   rowwise() %>%
++   mutate(
++     Regular_Total_Spend = sum(across(all_of(regular_spend_cols)), na.rm = TRUE),
++     # Calculate R1 Price Index (ASP / Market Price)
++     Regular_ASP_1 = `Regular Value 1` / `Regular Volume 1`,
++     Regular_Price_Index_1 = Regular_ASP_1 / `Market Value 1`
++   ) %>%
++   ungroup()
+> change_index <- which(df_q4$Regular_Total_Spend < 1000 & lag(df_q4$Regular_Total_Spend, 1) >= 1000)
+> change_date <- df_q4$obs[change_index[1]]
+> cat("--- Verification of Step Change Date ---\n")
+--- Verification of Step Change Date ---
+> cat(paste("The massive spend cut began in the week of:", format(change_date, "%d %b %Y"), "\n"))
+The massive spend cut began in the week of: 24 Dec 2016 
+> cat("----------------------------------------\n\n")
+----------------------------------------
+
+> spend_summary <- df_q4 %>%
++   mutate(Period = if_else(obs < change_date, "Before Spend Cut", "After Spend Cut")) %>%
++   group_by(Period) %>%
++   summarise(
++     Avg_Spend = mean(Regular_Total_Spend, na.rm = TRUE),
++     .groups = 'drop'
++   )
+> spend_before <- spend_summary$Avg_Spend[spend_summary$Period == "Before Spend Cut"]
+> spend_after <- spend_summary$Avg_Spend[spend_summary$Period == "After Spend Cut"]
+> pct_spend_change <- (spend_after - spend_before) / spend_before * 100
+> cat("--- A. ACTION TAKEN: SPEND REDUCTION ---\n")
+--- A. ACTION TAKEN: SPEND REDUCTION ---
+> print(spend_summary)
+# A tibble: 2 × 2
+  Period           Avg_Spend
+  <chr>                <dbl>
+1 After Spend Cut    107749.
+2 Before Spend Cut    49654.
+> cat(paste("Percentage Change in Avg. Weekly Spend: ", round(pct_spend_change, 2), "%\n\n"))
+Percentage Change in Avg. Weekly Spend:  117 %
+
+> 
+> volume_summary <- df_q4 %>%
++   mutate(Period = if_else(obs < change_date, "Before Spend Cut", "After Spend Cut")) %>%
++   group_by(Period) %>%
++   summarise(
++     Avg_Volume = mean(`Regular Volume 1`, na.rm = TRUE),
++     .groups = 'drop'
++   )
+> volume_before <- volume_summary$Avg_Volume[volume_summary$Period == "Before Spend Cut"]
+> volume_after <- volume_summary$Avg_Volume[volume_summary$Period == "After Spend Cut"]
+> pct_volume_change <- (volume_after - volume_before) / volume_before * 100
+> 
+> cat("--- B. RESULT 1: VOLUME EROSION (R1) ---\n")
+--- B. RESULT 1: VOLUME EROSION (R1) ---
+> print(volume_summary)
+# A tibble: 2 × 2
+  Period           Avg_Volume
+  <chr>                 <dbl>
+1 After Spend Cut     114504.
+2 Before Spend Cut     82610.
+> cat(paste("Percentage Change in Avg. Weekly Volume: ", round(pct_volume_change, 2), "%\n\n"))
+Percentage Change in Avg. Weekly Volume:  38.61 %
+
+> price_summary <- df_q4 %>%
++   filter(!is.na(Regular_Price_Index_1)) %>%
++   mutate(Period = if_else(obs < change_date, "Before Spend Cut", "After Spend Cut")) %>%
++   group_by(Period) %>%
++   summarise(
++     Avg_Price_Index = mean(Regular_Price_Index_1, na.rm = TRUE),
++     .groups = 'drop'
++   )
+> 
+> price_before <- price_summary$Avg_Price_Index[price_summary$Period == "Before Spend Cut"]
+> price_after <- price_summary$Avg_Price_Index[price_summary$Period == "After Spend Cut"]
+> pct_price_change <- (price_after - price_before) / price_before * 100
+> 
+> cat("--- C. RESULT 2: PRICE INDEX COMPENSATION (R1) ---\n")
+--- C. RESULT 2: PRICE INDEX COMPENSATION (R1) ---
+> print(price_summary)
+# A tibble: 2 × 2
+  Period           Avg_Price_Index
+  <chr>                      <dbl>
+1 After Spend Cut       0.00000100
+2 Before Spend Cut      0.00000114
+> cat(paste("Percentage Change in Avg. Price Index: ", round(pct_price_change, 2), "%\n\n"))
+Percentage Change in Avg. Price Index:  -11.71 %
+
+> campaign_spend_cols <- c(
++   "Regular Campaign A Spend", "Regular Campaign B Spend", "Regular Campaign C Spend",
++   "Regular Campaign D Spend", "Regular Campaign E Spend", "Regular Campaign F Spend",
++   "LowFat Campaign G Spend", "LowFat Campaign H Spend"
++ )
+> campaign_ratings_cols <- c(
++   "Regular Campaign A TV Rating", "Regular Campaign B TV Rating", "Regular Campaign C TV Rating",
++   "Regular Campaign D TV Rating", "Regular Campaign E TV Rating", "Regular Campaign F TV Rating",
++   "LowFat Campaign G TV Rating", "LowFat Campaign H TV Rating"
++ )
+> spend_map <- setNames(paste0("Spend_", LETTERS[1:8]), campaign_spend_cols)
+> ratings_map <- setNames(paste0("Ratings_", LETTERS[1:8]), campaign_ratings_cols)
+> 
+> df_campaigns <- df %>%
++   select(all_of(campaign_spend_cols), all_of(campaign_ratings_cols)) %>%
++   # Rename columns to standardized form
++   rename(!!!spend_map, !!!ratings_map)
+Error in `select()`:
+ℹ In argument: `all_of(campaign_spend_cols)`.
+Caused by error in `all_of()`:
+! Can't subset elements that don't exist.
+✖ Elements `LowFat Campaign G Spend` and `LowFat Campaign H Spend` don't exist.
+Run `rlang::last_trace()` to see where the error occurred.
+> 
+> campaign_analysis <- data.frame(
++   Campaign = character(),
++   Total_Spend = numeric(),
++   Total_Ratings = numeric(),
++   CPP = numeric() # Cost Per Rating Point
++ )
+> 
+> for (i in 1:8) {
++   letter <- LETTERS[i]
++   spend_col <- paste0("Spend_", letter)
++   ratings_col <- paste0("Ratings_", letter)
++ 
++   total_spend <- sum(df_campaigns[[spend_col]], na.rm = TRUE)
++   total_ratings <- sum(df_campaigns[[ratings_col]], na.rm = TRUE)
++   
++   # Calculate Cost Per Rating Point (CPP) - Spend / Ratings
++   cpp_value <- ifelse(total_ratings > 0, total_spend / total_ratings, NA)
++ 
++   campaign_analysis <- campaign_analysis %>%
++     add_row(
++       Campaign = paste("Campaign", letter),
++       Total_Spend = total_spend,
++       Total_Ratings = total_ratings,
++       CPP = cpp_value
++     )
++ }
+Error: object 'df_campaigns' not found
+> 
+> df_campaigns <- df %>%
++   select(all_of(campaign_spend_cols), all_of(campaign_ratings_cols)) %>%
++   # Rename columns to standardized form
++   rename(!!!spend_map, !!!ratings_map)
+Error in `select()`:
+ℹ In argument: `all_of(campaign_spend_cols)`.
+Caused by error in `all_of()`:
+! Can't subset elements that don't exist.
+✖ Elements `LowFat Campaign G Spend` and `LowFat Campaign H Spend` don't exist.
+Run `rlang::last_trace()` to see where the error occurred.
+> df_campaigns <- df %>%
++   select(all_of(campaign_spend_cols), all_of(campaign_ratings_cols)) %>%
++   # Rename columns to standardized form
++   rename(!!!spend_map, !!!ratings_map)
+Error in `select()`:
+ℹ In argument: `all_of(campaign_spend_cols)`.
+Caused by error in `all_of()`:
+! Can't subset elements that don't exist.
+✖ Elements `LowFat Campaign G Spend` and `LowFat Campaign H Spend` don't exist.
+Run `rlang::last_trace()` to see where the error occurred.
+> cat("--- Dataset Column Names for Reference ---\n")
+--- Dataset Column Names for Reference ---
+> print(colnames(df))
+ [1] "obs"                           "LowFat Campaign A TVRs"        "LowFat Campaign B TVRs"        "Regular Campaign B TVRs"       "Regular Campaign E TVRs"       "Regular Campaign D TVRs"      
+ [7] "Regular Campaign C TVRs"       "Regular Campaign A TVRs"       "Regular Campaign F TVRs"       "LowFat Campaign A Spend"       "LowFat Campaign B Spend"       "Regular Campaign B Spend"     
+[13] "Regular Campaign E Spend"      "Regular Campaign D Spend"      "Regular Campaign C Spend"      "Regular Campaign A Spend"      "Regular Campaign F Spend"      "LowFat Distribution 1"        
+[19] "LowFat Distribution 2"         "LowFat Display 1"              "LowFat Display 2"              "LowFat Feature and Display 1"  "LowFat Feature and Display 2"  "LowFat Feature 1"             
+[25] "LowFat Feature 2"              "LowFat Multibuy 1"             "LowFat Multibuy 2"             "LowFat Units 1"                "LowFat Units 2"                "LowFat Value 1"               
+[31] "LowFat Value 2"                "LowFat Volume 1"               "LowFat Volume 2"               "Regular Distribution 1"        "Regular Distribution 2"        "Regular Display 1"            
+[37] "Regular Display 2"             "Regular Feature and Display 1" "Regular Feature and Display 2" "Regular Feature 1"             "Regular Feature 2"             "Regular Multibuy 1"           
+[43] "Regular Multibuy 2"            "Regular Units 1"               "Regular Units 2"               "Regular Value 1"               "Regular Value 2"               "Regular Volume 1"             
+[49] "Regular Volume 2"              "Premium Distribution 1"        "Premium Distribution 2"        "Premium Display 1"             "Premium Display 2"             "Premium Feature and Display 1"
+[55] "Premium Feature and Display 2" "Premium Feature 1"             "Premium Feature 2"             "Premium Multibuy 1"            "Premium Multibuy 2"            "Premium Units 1"              
+[61] "Premium Units 2"               "Premium Value 1"               "Premium Value 2"               "Premium Volume 1"              "Premium Volume 2"              "Market Value 1"               
+[67] "Market Value 2"                "Market Volume 1"               "Market Volume 2"              
+> cat("------------------------------------------\n\n")
+------------------------------------------
+
+> 
+> campaign_spend_cols <- c(
++   "Regular Campaign A Spend", "Regular Campaign B Spend", "Regular Campaign C Spend",
++   "Regular Campaign D Spend", "Regular Campaign E Spend", "Regular Campaign F Spend",
++   "Low Fat Campaign G Spend", "Low Fat Campaign H Spend" 
++ )
+> campaign_ratings_cols <- c(
++   "Regular Campaign A TV Rating", "Regular Campaign B TV Rating", "Regular Campaign C TV Rating",
++   "Regular Campaign D TV Rating", "Regular Campaign E TV Rating", "Regular Campaign F TV Rating",
++   "Low Fat Campaign G TV Rating", "Low Fat Campaign H TV Rating"
++ )
+> spend_map <- setNames(paste0("Spend_", LETTERS[1:8]), campaign_spend_cols)
+> ratings_map <- setNames(paste0("Ratings_", LETTERS[1:8]), campaign_ratings_cols)
+> 
+> df_campaigns <- df %>%
++   # This is the line that throws the error if the names in campaign_spend_cols are wrong.
++   select(all_of(campaign_spend_cols), all_of(campaign_ratings_cols)) %>%
++   # Rename columns to standardized form
++   rename(!!!spend_map, !!!ratings_map)
+Error in `select()`:
+ℹ In argument: `all_of(campaign_spend_cols)`.
+Caused by error in `all_of()`:
+! Can't subset elements that don't exist.
+✖ Elements `Low Fat Campaign G Spend` and `Low Fat Campaign H Spend` don't exist.
+Run `rlang::last_trace()` to see where the error occurred.
+> df_campaigns <- df %>%
++   # This is the line that throws the error if the names in campaign_spend_cols are wrong.
++   select(all_of(campaign_spend_cols), all_of(campaign_ratings_cols)) %>%
++   # Rename columns to standardized form
++   rename(!!!spend_map, !!!ratings_map)
+Error in `select()`:
+ℹ In argument: `all_of(campaign_spend_cols)`.
+Caused by error in `all_of()`:
+! Can't subset elements that don't exist.
+✖ Elements `Low Fat Campaign G Spend` and `Low Fat Campaign H Spend` don't exist.
+Run `rlang::last_trace()` to see where the error occurred.
+> 
+> df_campaigns <- df %>%
++   select(all_of(campaign_spend_cols), all_of(campaign_ratings_cols)) %>%
++   # Rename columns to standardized form
++   rename(!!!spend_map, !!!ratings_map)
+Error in `select()`:
+ℹ In argument: `all_of(campaign_spend_cols)`.
+Caused by error in `all_of()`:
+! Can't subset elements that don't exist.
+✖ Elements `Low Fat Campaign G Spend` and `Low Fat Campaign H Spend` don't exist.
+Run `rlang::last_trace()` to see where the error occurred.
+> 
+> reg_tvr_cols   <- grep("^Regular Campaign .*TVRs$", names(df), value = TRUE)
+> reg_spend_cols <- grep("^Regular Campaign .*Spend$", names(df), value = TRUE)
+> 
+> reg_controls <- c(
++   "Regular Distribution 1","Regular Distribution 2",
++   "Regular Display 1","Regular Display 2",
++   "Regular Feature and Display 1","Regular Feature and Display 2",
++   "Regular Feature 1","Regular Feature 2",
++   "Regular Multibuy 1","Regular Multibuy 2"
++ )
+> 
+> response <- "Regular Value 1"
+> 
+> camp_df <- map2_df(reg_spend_cols, reg_tvr_cols, function(spend_col, tvr_col) {
++   tibble(
++     Campaign = str_replace(spend_col, " Spend", ""),
++     Spend_col = spend_col,
++     TVR_col = tvr_col,
++     Total_Spend = sum(df[[spend_col]], na.rm = TRUE),
++     Mean_Spend = mean(df[[spend_col]], na.rm = TRUE),
++     Mean_TVR = mean(df[[tvr_col]], na.rm = TRUE),
++     Corr_Spend_Value = cor(df[[spend_col]], df[[response]], use="complete.obs"),
++     Corr_TVR_Value = cor(df[[tvr_col]],   df[[response]], use="complete.obs")
++   )
++ ) %>%
+Error: unexpected ')' in:
+"  )
+)"
+>   mutate(Worry_Score = Total_Spend * (1 - pmax(0, Corr_Spend_Value))) %>%
++   arrange(desc(Worry_Score))
+Error: object 'Total_Spend' not found
+> camp_df <- map2_df(reg_spend_cols, reg_tvr_cols, function(spend_col, tvr_col) {
++   tibble(
++     Campaign = str_replace(spend_col, " Spend", ""),
++     Spend_col = spend_col,
++     TVR_col = tvr_col,
++     Total_Spend = sum(df[[spend_col]], na.rm = TRUE),
++     Mean_Spend = mean(df[[spend_col]], na.rm = TRUE),
++     Mean_TVR = mean(df[[tvr_col]], na.rm = TRUE),
++     Corr_Spend_Value = cor(df[[spend_col]], df[[response]], use="complete.obs"),
++     Corr_TVR_Value = cor(df[[tvr_col]],   df[[response]], use="complete.obs")
++   )
++ ) %>%
+Error: unexpected ')' in:
+"  )
+)"
+>   mutate(Worry_Score = Total_Spend * (1 - pmax(0, Corr_Spend_Value))) %>%
++   arrange(desc(Worry_Score))
+Error: object 'Total_Spend' not found
+> 
+> print(camp_df)
+Error: object 'camp_df' not found
+> 
+> library(tidyverse)   # includes dplyr, ggplot2, readr, etc.
+> library(purrr)       # for map2_df()
+> library(stringr)     # for str_replace()
+> library(tibble)      # for tibble()
+> 
+> camp_df <- map2_df(reg_spend_cols, reg_tvr_cols, function(spend_col, tvr_col) {
++   tibble(
++     Campaign = str_replace(spend_col, " Spend", ""),
++     Spend_col = spend_col,
++     TVR_col = tvr_col,
++     Total_Spend = sum(df[[spend_col]], na.rm = TRUE),
++     Mean_Spend = mean(df[[spend_col]], na.rm = TRUE),
++     Mean_TVR = mean(df[[tvr_col]], na.rm = TRUE),
++     Corr_Spend_Value = cor(df[[spend_col]], df[[response]], use = "complete.obs"),
++     Corr_TVR_Value   = cor(df[[tvr_col]],   df[[response]], use = "complete.obs")
++   )
++ }) %>%
++   mutate(Worry_Score = Total_Spend * (1 - pmax(0, Corr_Spend_Value))) %>%
++   arrange(desc(Worry_Score))
+> 
+> print(camp_df)
+# A tibble: 6 × 9
+  Campaign           Spend_col                TVR_col                 Total_Spend Mean_Spend Mean_TVR Corr_Spend_Value Corr_TVR_Value Worry_Score
+  <chr>              <chr>                    <chr>                         <dbl>      <dbl>    <dbl>            <dbl>          <dbl>       <dbl>
+1 Regular Campaign D Regular Campaign D Spend Regular Campaign D TVRs     4391000     33265.     6.65         -0.0225        -0.0225     4391000 
+2 Regular Campaign C Regular Campaign C Spend Regular Campaign C TVRs     3018250     22866.     9.15         -0.0493        -0.0493     3018250 
+3 Regular Campaign B Regular Campaign B Spend Regular Campaign B TVRs     1812500     13731.     5.49         -0.0914        -0.0914     1812500 
+4 Regular Campaign E Regular Campaign E Spend Regular Campaign E TVRs     1344600     10186.     2.26         -0.132         -0.132      1344600 
+5 Regular Campaign A Regular Campaign A Spend Regular Campaign A TVRs     1291000      9780.     3.91         -0.133         -0.133      1291000 
+6 Regular Campaign F Regular Campaign F Spend Regular Campaign F TVRs      855000      6477.     2.59          0.00341        0.00341     852085.
+> 
+> camp_df %>%
++   ggplot(aes(x = reorder(Campaign, Total_Spend), y = Total_Spend)) +
++   geom_col() +
++   coord_flip() +
++   labs(title = "Total Spend by Regular Campaign", x = "", y = "Total Spend")
+> 
+> df %>%
++   mutate(Total_Regular_Spend = rowSums(select(., all_of(reg_spend_cols)), na.rm = TRUE)) %>%
++   ggplot(aes(x = Total_Regular_Spend, y = .data[[response]])) +
++   geom_point() +
++   labs(title = "Total Regular Spend vs Regular Value Sales",
++        x = "Total Regular Spend",
++        y = "Regular Value 1")
+> 
+> model_df <- df %>% 
++   select(all_of(c(response, reg_spend_cols, reg_tvr_cols))) %>%
++   drop_na()
+> 
+> model1 <- lm(as.formula(
++   paste(response, "~", paste(c(reg_spend_cols, reg_tvr_cols), collapse = " + "))
++ ), data = model_df)
+Error in str2lang(x) : <text>:1:9: unexpected symbol
+1: Regular Value
+            ^
+> 
+> summary(model1)
+Error: object 'model1' not found
+> 
+> model_df <- df %>% 
++   select(all_of(c(response, reg_spend_cols, reg_tvr_cols))) %>%
++   drop_na()
+> 
+> model1 <- lm(
++   as.formula(
++     paste0("`", response, "` ~ ", paste(c(reg_spend_cols, reg_tvr_cols), collapse = " + "))
++   ),
++   data = model_df
++ )
+Error in str2lang(x) : <text>:1:29: unexpected symbol
+1: `Regular Value 1` ~ Regular Campaign
+                                ^
+> 
+> summary(model1)
+Error: object 'model1' not found
+> 
+> Regular Campaign A Spend
+Error: unexpected symbol in "Regular Campaign"
+> Regular Campaign B TVRs
+Error: unexpected symbol in "Regular Campaign"
+> 
+> df_campaigns <- df %>%
++   select(all_of(campaign_spend_cols), all_of(campaign_ratings_cols)) %>%
++   # Rename columns to standardized form
++   rename(!!!spend_map, !!!ratings_map)
+Error in `select()`:
+ℹ In argument: `all_of(campaign_spend_cols)`.
+Caused by error in `all_of()`:
+! Can't subset elements that don't exist.
+✖ Elements `Low Fat Campaign G Spend` and `Low Fat Campaign H Spend` don't exist.
+Run `rlang::last_trace()` to see where the error occurred.
+> 
+> library(tidyverse)
+> cat("--- Dataset Column Names for Reference ---\n")
+--- Dataset Column Names for Reference ---
+> print(colnames(df))
+ [1] "obs"                           "LowFat Campaign A TVRs"        "LowFat Campaign B TVRs"        "Regular Campaign B TVRs"       "Regular Campaign E TVRs"       "Regular Campaign D TVRs"      
+ [7] "Regular Campaign C TVRs"       "Regular Campaign A TVRs"       "Regular Campaign F TVRs"       "LowFat Campaign A Spend"       "LowFat Campaign B Spend"       "Regular Campaign B Spend"     
+[13] "Regular Campaign E Spend"      "Regular Campaign D Spend"      "Regular Campaign C Spend"      "Regular Campaign A Spend"      "Regular Campaign F Spend"      "LowFat Distribution 1"        
+[19] "LowFat Distribution 2"         "LowFat Display 1"              "LowFat Display 2"              "LowFat Feature and Display 1"  "LowFat Feature and Display 2"  "LowFat Feature 1"             
+[25] "LowFat Feature 2"              "LowFat Multibuy 1"             "LowFat Multibuy 2"             "LowFat Units 1"                "LowFat Units 2"                "LowFat Value 1"               
+[31] "LowFat Value 2"                "LowFat Volume 1"               "LowFat Volume 2"               "Regular Distribution 1"        "Regular Distribution 2"        "Regular Display 1"            
+[37] "Regular Display 2"             "Regular Feature and Display 1" "Regular Feature and Display 2" "Regular Feature 1"             "Regular Feature 2"             "Regular Multibuy 1"           
+[43] "Regular Multibuy 2"            "Regular Units 1"               "Regular Units 2"               "Regular Value 1"               "Regular Value 2"               "Regular Volume 1"             
+[49] "Regular Volume 2"              "Premium Distribution 1"        "Premium Distribution 2"        "Premium Display 1"             "Premium Display 2"             "Premium Feature and Display 1"
+[55] "Premium Feature and Display 2" "Premium Feature 1"             "Premium Feature 2"             "Premium Multibuy 1"            "Premium Multibuy 2"            "Premium Units 1"              
+[61] "Premium Units 2"               "Premium Value 1"               "Premium Value 2"               "Premium Volume 1"              "Premium Volume 2"              "Market Value 1"               
+[67] "Market Value 2"                "Market Volume 1"               "Market Volume 2"              
+> cat("------------------------------------------\n\n")
+------------------------------------------
+
+> 
+> spend_cols <- df %>%
++   select(matches("Campaign.*Spend", ignore.case = TRUE)) %>%
++   colnames()
+> ratings_cols <- df %>%
++   select(matches("Campaign.*Rating", ignore.case = TRUE)) %>%
++   colnames()
+> if (length(spend_cols) != 8 || length(ratings_cols) != 8) {
++   stop("Error: Did not find exactly 8 Spend and 8 Rating campaign columns using pattern matching. Please review the dataset structure.")
++ }
+Error: Error: Did not find exactly 8 Spend and 8 Rating campaign columns using pattern matching. Please review the dataset structure.
+> 
+> if (length(spend_cols) != 8 || length(ratings_cols) != 8) {
++   # If this fails, the user MUST provide the list of column names above.
++   stop("Error: Did not find exactly 8 Spend and 8 Rating campaign columns using pattern matching. Please copy the 'Dataset Column Names' printed above.")
++ }
+Error: Error: Did not find exactly 8 Spend and 8 Rating campaign columns using pattern matching. Please copy the 'Dataset Column Names' printed above.
+> library(tidyverse)
+> library(lubridate)
+> library(janitor)
+Error in library(janitor) : there is no package called ‘janitor’
+> library(broom)
+> library(scales)
+
+Attaching package: ‘scales’
+
+The following object is masked from ‘package:purrr’:
+
+    discard
+
+The following object is masked from ‘package:readr’:
+
+    col_factor
+
+> library(cowplot)     # for arranging plots
+Error in library(cowplot) : there is no package called ‘cowplot’
+> library(knitr)  
+> install.pacages("janitor")
+Error in install.pacages("janitor") : 
+  could not find function "install.pacages"
+> install.packages("janitor")
+--- Please select a CRAN mirror for use in this session ---
+also installing the dependency ‘snakecase’
+
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/snakecase_0.11.1.tgz'
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/janitor_2.2.1.tgz'
+
+The downloaded binary packages are in
+	/var/folders/tr/0xzv2z711wvbb8mg870srsnm0000gn/T//RtmpHeNBPG/downloaded_packages
+> install.packages("cowplot")
+trying URL 'https://cran.ma.imperial.ac.uk/bin/macosx/big-sur-arm64/contrib/4.5/cowplot_1.2.0.tgz'
+Content type 'application/x-gzip' length 1382849 bytes (1.3 MB)
+==================================================
+downloaded 1.3 MB
+
+
+The downloaded binary packages are in
+	/var/folders/tr/0xzv2z711wvbb8mg870srsnm0000gn/T//RtmpHeNBPG/downloaded_packages
+> library(tidyverse)
+> library(lubridate)
+> library(janitor)
+
+Attaching package: ‘janitor’
+
+The following objects are masked from ‘package:stats’:
+
+    chisq.test, fisher.test
+
+> library(broom)
+> library(scales)
+> library(cowplot)     # for arranging plots
+
+Attaching package: ‘cowplot’
+
+The following object is masked from ‘package:lubridate’:
+
+    stamp
+
+> library(knitr)
+> library(tidyverse)
+> library(lubridate)
+> library(janitor)
+> library(broom)
+> library(scales)
+> library(cowplot)     # for arranging plots
+> library(knitr)
+> glimpse(df)
+Rows: 132
+Columns: 69
+$ obs                             <date> 2016-06-25, 2016-07-02, 2016-07-09, 2016-07-16, 2016-07-23, 2016-07-30, 2016-08-06, 2016-08-13, 2016-08-20, 2016-08-27, 2016-09-03, 2016-09-10, 2016-09-17, 2016-09-24, 20…
+$ `LowFat Campaign A TVRs`        <dbl> 0.0, 93.0, 146.6, 12.3, 58.5, 7.9, 47.7, 6.8, 43.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,…
+$ `LowFat Campaign B TVRs`        <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `Regular Campaign B TVRs`       <dbl> 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 174.5,…
+$ `Regular Campaign E TVRs`       <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `Regular Campaign D TVRs`       <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `Regular Campaign C TVRs`       <dbl> 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0…
+$ `Regular Campaign A TVRs`       <dbl> 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 147.0, 107.9, 87.5, 67.9, 87.0, 19.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0…
+$ `Regular Campaign F TVRs`       <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `LowFat Campaign A Spend`       <dbl> 0, 232500, 366500, 30750, 146250, 19750, 119250, 17000, 107500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,…
+$ `LowFat Campaign B Spend`       <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `Regular Campaign B Spend`      <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 436250, 298000, 295500, 239000, 237750, 50250, 192000, 63750, 0, 0, 0, 0…
+$ `Regular Campaign E Spend`      <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `Regular Campaign D Spend`      <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `Regular Campaign C Spend`      <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 149250, 29750, 128500, 23500, 152750…
+$ `Regular Campaign A Spend`      <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 367500, 269750, 218750, 169750, 217500, 47750, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0…
+$ `Regular Campaign F Spend`      <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `LowFat Distribution 1`         <dbl> 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 91, 91, 91, 89, 88, 87, 87, 89, 89, 89, 89, 89, 89, 89, 89, 89, 89,…
+$ `LowFat Distribution 2`         <dbl> 93, 93, 93, 93, 93, 93, 93, 93, 93, 93, 93, 93, 93, 93, 93, 93, 92, 93, 93, 93, 93, 93, 93, 93, 92, 92, 92, 92, 92, 93, 93, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92,…
+$ `LowFat Display 1`              <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `LowFat Display 2`              <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `LowFat Feature and Display 1`  <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 46, 2, 0, 0, 0, 0, 0, 44, 37, 19, 19, 0, 0, 0, 0, 0, 0, 0, 0, 44, 52, 54, 6, 1, 0, 0, 0, 0…
+$ `LowFat Feature and Display 2`  <dbl> 0, 0, 0, 0, 0, 7, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 2, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `LowFat Feature 1`              <dbl> 0, 0, 0, 0, 0, 39, 29, 43, 0, 0, 0, 0, 52, 49, 53, 59, 55, 53, 1, 1, 1, 1, 0, 0, 0, 0, 0, 7, 0, 0, 0, 48, 27, 4, 21, 27, 38, 44, 9, 0, 0, 0, 0, 31, 27, 0, 4, 10, 7, 0, 0, …
+$ `LowFat Feature 2`              <dbl> 0, 2, 2, 0, 39, 59, 36, 0, 0, 0, 0, 64, 66, 67, 7, 0, 0, 0, 45, 68, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 40, 53, 45, 54, 61, 60, 67, 59, 12, 0, 0, 0, 0…
+$ `LowFat Multibuy 1`             <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 60, 2, 0, 0, 2, 9, 0, 2, 0, 2, 5, 0, 0, 0, 0, 0, 0, 0, 0, 51, 62, 66, 5, 1, 0, 0, 0, 0, 0,…
+$ `LowFat Multibuy 2`             <dbl> 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 39, 73, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 56, 46, 56, 61, 60, 74, 59, 12, 0, 0, 0, 0, 0, 0…
+$ `LowFat Units 1`                <dbl> 31313, 24054, 22971, 22854, 22994, 31944, 38489, 41283, 28544, 25941, 23011, 21330, 36090, 46480, 45577, 45404, 45374, 46989, 32191, 18954, 18034, 21103, 19299, 21377, 202…
+$ `LowFat Units 2`                <dbl> 13255, 14339, 13215, 13374, 29717, 37278, 36851, 21660, 15484, 15682, 14320, 18677, 22797, 24143, 18136, 13930, 13890, 14070, 30823, 41716, 20915, 10304, 10659, 10659, 119…
+$ `LowFat Value 1`                <dbl> 108044.8, 95412.2, 91188.2, 90689.6, 91259.4, 112878.7, 133028.2, 139132.9, 107999.5, 88447.6, 77305.5, 71691.3, 110957.0, 139434.4, 136734.4, 136217.6, 136116.3, 140972.9…
+$ `LowFat Value 2`                <dbl> 52626.0, 56806.6, 52418.0, 53003.9, 94059.4, 111916.3, 110660.6, 73616.8, 60352.6, 59393.2, 54241.4, 64048.8, 75010.0, 79436.0, 64596.9, 53308.1, 53476.1, 54152.6, 91038.1…
+$ `LowFat Volume 1`               <dbl> 12525.2, 9621.6, 9188.4, 9141.6, 9197.6, 12777.6, 15395.6, 16513.2, 11417.6, 10376.4, 9204.4, 8532.0, 14436.0, 18592.0, 18230.8, 18161.6, 18149.6, 18795.6, 12876.4, 7581.6…
+$ `LowFat Volume 2`               <dbl> 5302.0, 5735.6, 5286.0, 5349.6, 11886.8, 14911.2, 14740.4, 8664.0, 6193.6, 6272.8, 5728.0, 7470.8, 9118.8, 9657.2, 7254.4, 5572.0, 5556.0, 5628.0, 12329.2, 16686.4, 8366.0…
+$ `Regular Distribution 1`        <dbl> 98, 98, 98, 98, 98, 98, 98, 98, 99, 99, 99, 99, 98, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 98, 98, 98, 98, 97, 97, 97, 97, 97, 97, 97, 97, 98, 98, 98,…
+$ `Regular Distribution 2`        <dbl> 98, 99, 98, 98, 99, 98, 98, 99, 99, 100, 100, 100, 100, 99, 99, 99, 99, 99, 100, 100, 100, 99, 100, 100, 100, 99, 99, 99, 95, 94, 94, 94, 94, 94, 93, 94, 98, 99, 99, 99, 9…
+$ `Regular Display 1`             <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 3, 7, 4, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 6, 12, 0, 0, 0, 0, 0, 0, 4, 0, 0, 9, 6, 4, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0,…
+$ `Regular Display 2`             <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `Regular Feature and Display 1` <dbl> 0, 0, 0, 0, 5, 0, 0, 0, 63, 65, 70, 52, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 51, 62, 54, 0, 1, 0, 0, 0, 1, 11, 2, 0, 35, 48, 53, 6, 1, 0, 0, 0, 5, 0, 2, 0, 0, 3…
+$ `Regular Feature and Display 2` <dbl> 0, 0, 6, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 79, 63, 75, 16, 3, 4, 13, 9, 5, 12, 12, 5, 0, 0, 0, 0, 0, 66, 72…
+$ `Regular Feature 1`             <dbl> 0, 0, 46, 34, 16, 15, 2, 5, 17, 7, 4, 20, 1, 4, 4, 4, 3, 1, 1, 5, 0, 1, 21, 0, 2, 0, 0, 0, 9, 11, 12, 26, 37, 27, 3, 0, 29, 31, 40, 4, 3, 12, 4, 0, 39, 37, 4, 22, 32, 46, …
+$ `Regular Feature 2`             <dbl> 0, 55, 51, 61, 22, 0, 0, 0, 0, 6, 3, 66, 41, 58, 11, 4, 0, 4, 43, 48, 0, 0, 0, 6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 17, 9, 28, 41, 66, 43, 50, 51, 44, 45, 48, 6, 0, 3, 7…
+$ `Regular Multibuy 1`            <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 81, 79, 73, 80, 1, 1, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 1, 0, 0, 0, 30, 42, 42, 4, 47, 63, 61, 1, 1, 0, 0, 22, 32, 7, 3, 1, 0, …
+$ `Regular Multibuy 2`            <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 4, 0, 0, 44, 55, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80, 79, 84, 44, 43, 70, 54, 54, 55, 56, 58, 53, 6, 0, 3, 7, 5, 7…
+$ `Regular Units 1`               <dbl> 61467, 61717, 80489, 97752, 79857, 72162, 62432, 68014, 541907, 842480, 938443, 1041972, 399339, 64516, 52824, 75367, 65725, 66036, 69625, 91177, 67299, 60764, 158075, 919…
+$ `Regular Units 2`               <dbl> 36042, 78141, 108251, 114652, 58880, 28129, 27531, 28146, 31623, 32967, 33552, 45633, 53090, 54366, 40838, 32308, 31337, 31330, 95907, 136045, 68929, 31912, 35085, 34153, …
+$ `Regular Value 1`               <dbl> 237571.2, 238628.0, 279688.1, 330588.0, 270263.8, 233459.5, 224860.2, 230307.3, 1122333.1, 1672340.9, 1800553.0, 1771454.8, 748565.4, 223091.1, 204138.7, 212806.8, 238499.…
+$ `Regular Value 2`               <dbl> 139094.0, 245244.6, 324796.1, 343967.6, 193125.0, 108438.9, 106114.8, 108563.9, 122106.7, 124011.1, 123110.7, 154825.4, 177317.3, 183511.2, 148740.6, 124887.2, 121155.6, 1…
+$ `Regular Volume 1`              <dbl> 24586.8, 24686.8, 32195.6, 39100.8, 31942.8, 28864.8, 24972.8, 27205.6, 216762.8, 336992.0, 375377.2, 416788.8, 159735.6, 25806.4, 21129.6, 30146.8, 26290.0, 26414.4, 2785…
+$ `Regular Volume 2`              <dbl> 14417.0, 31256.6, 43300.4, 45860.8, 23552.2, 11251.6, 11012.4, 11258.4, 12649.2, 13186.8, 13420.8, 18253.6, 21236.0, 21746.4, 16335.2, 12923.2, 12534.8, 12532.0, 38362.8, …
+$ `Premium Distribution 1`        <dbl> 79, 79, 79, 80, 80, 80, 80, 79, 79, 79, 78, 79, 79, 78, 79, 79, 79, 78, 91, 91, 91, 91, 90, 77, 78, 78, 77, 78, 77, 77, 77, 78, 79, 79, 79, 78, 78, 79, 79, 79, 83, 85, 86,…
+$ `Premium Distribution 2`        <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 70, 73, 78, 78, 77, 77, 77, 77, 77, 76, 78, 77, …
+$ `Premium Display 1`             <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 10, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5…
+$ `Premium Display 2`             <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `Premium Feature and Display 1` <dbl> 0, 0, 0, 0, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 56, 58, 64, 64, 4, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 19…
+$ `Premium Feature and Display 2` <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `Premium Feature 1`             <dbl> 1, 1, 1, 20, 36, 36, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 10, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 12, 4, 0, 0, 0, 0, 0, 0, 0, 0, 26, 45, 0, 0, 0, 0, 0, 27, 49, 30, 0, 2…
+$ `Premium Feature 2`             <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 40, 33, 24, 49, 48, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `Premium Multibuy 1`            <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 70, 72, 78, 78, 4, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 2, 0, 0,…
+$ `Premium Multibuy 2`            <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16, 42, 33, 24, 49, 48, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ `Premium Units 1`               <dbl> 6659, 6516, 6445, 26608, 48180, 43062, 19279, 6289, 6503, 6051, 5453, 5436, 5784, 6199, 5857, 5749, 16806, 5823, 235628, 363652, 380058, 460356, 74782, 7539, 10564, 12811,…
+$ `Premium Units 2`               <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 9229, 21900, 21174, 19977, 20228, 22421, 8959, 3…
+$ `Premium Value 1`               <dbl> 29426.5, 28802.0, 28463.2, 83061.7, 144552.4, 129189.8, 64106.1, 27695.6, 28660.4, 26608.0, 23999.1, 23889.7, 25386.2, 27210.5, 25682.1, 25186.4, 49153.9, 25446.1, 527577.…
+$ `Premium Value 2`               <dbl> 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0…
+$ `Premium Volume 1`              <dbl> 2663.6, 2606.4, 2578.0, 10643.2, 19272.0, 17224.8, 7711.6, 2515.6, 2601.2, 2420.4, 2181.2, 2174.4, 2313.6, 2479.6, 2342.8, 2299.6, 6722.4, 2329.2, 94251.2, 145460.8, 15202…
+$ `Premium Volume 2`              <dbl> 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0…
+$ `Market Value 1`                <dbl> 6407670, 5884592, 5930698, 6403994, 6761484, 6479810, 6827191, 6969860, 7694392, 7493370, 7186969, 7156614, 6987949, 7334496, 7131372, 7142218, 7339639, 7415690, 7497149, …
+$ `Market Value 2`                <dbl> 4130190, 4368278, 4353459, 4292704, 4090748, 3767603, 3809918, 3913592, 4226608, 4141252, 3844428, 3946653, 3995406, 4344322, 4311396, 4186906, 4144350, 4078412, 4358363, …
+$ `Market Volume 1`               <dbl> 1099251.4, 994973.3, 1009676.6, 1091600.6, 1158801.8, 1119568.2, 1189426.9, 1227635.9, 1388702.8, 1337722.8, 1288623.4, 1335426.0, 1240805.0, 1265940.4, 1233290.9, 1250929…
+$ `Market Volume 2`               <dbl> 649094.9, 712492.9, 721592.6, 710347.2, 666009.6, 595268.2, 599855.2, 616388.0, 682852.6, 676061.1, 621534.9, 639056.0, 641541.5, 703534.6, 694927.3, 681103.6, 677606.8, 6…
+> if(!"obs" %in% names(df)) {
++   stop("Expected column 'obs' (time/observation index) not found.")
++ }
+> 
+> regular_cols <- names(df)[str_detect(names(df), "^regular_")]
+> 
+> df2 <- df %>%
++   mutate(
++     week = obs,
++     regular_units = coalesce(regular_units_1, 0) + coalesce(regular_units_2, 0),
++     regular_value = coalesce(regular_value_1, 0) + coalesce(regular_value_2, 0),
++     regular_price = if_else(regular_units > 0, regular_value / regular_units, NA_real_)
++   )
+Error in `mutate()`:
+ℹ In argument: `regular_units = coalesce(regular_units_1, 0) + coalesce(regular_units_2, 0)`.
+Caused by error:
+! object 'regular_units_1' not found
+Run `rlang::last_trace()` to see where the error occurred.
+> library(tidyverse)
+> library(scales) # For dollar and comma formatting
+> 
+> # --- 1. Load Data ---
+> df <- read_csv("/Users/srikanthkv/Desktop/Ebiquity/Ebiquity_Dairy_Dataset.csv")
+Rows: 132 Columns: 69                                                                                                                                                                                              
+── Column specification ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Delimiter: ","
+chr  (1): obs
+dbl (68): LowFat Campaign A TVRs, LowFat Campaign B TVRs, Regular Campaign B TVRs, Regular Campaign E TVRs, Regular Campaign D TVRs, Regular Campaign C TVRs, Regular Campaign A TVRs, Regular Campaign F TVRs, L...
+
+ℹ Use `spec()` to retrieve the full column specification for this data.
+ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
+> 
+> # ------------------------------------------------------------------------------
+> # 2. IDENTIFY AND AGGREGATE CAMPAIGN B CHANNEL METRICS
+> # ------------------------------------------------------------------------------
+> 
+> # Identify Spend columns for Campaign B, explicitly looking for Network and Cable patterns
+> spend_b_cols <- df %>%
++   select(matches("B.*Spend", ignore.case = TRUE) & (matches("Net", ignore.case = TRUE) | matches("Cab", ignore.case = TRUE))) %>%
++   colnames()
+> 
+> # Identify Rating columns for Campaign B, explicitly looking for Network and Cable patterns
+> ratings_b_cols <- df %>%
++   select(matches("B.*Rating", ignore.case = TRUE) & (matches("Net", ignore.case = TRUE) | matches("Cab", ignore.case = TRUE))) %>%
++   colnames()
+> 
+> # Sanity Check for 4 relevant columns
+> if (length(spend_b_cols) != 2 || length(ratings_b_cols) != 2) {
++   stop("Error: Did not find exactly 2 Spend (Net/Cab) and 2 Rating (Net/Cab) columns for Campaign B. Check column naming conventions.")
++ }
+Error: Error: Did not find exactly 2 Spend (Net/Cab) and 2 Rating (Net/Cab) columns for Campaign B. Check column naming conventions.
+> 
+> # Combine the identified column names
+> b_cols <- c(spend_b_cols, ratings_b_cols)
+> 
+> # Create a dataframe for Campaign B channel data only
+> df_b <- df %>%
++   select(all_of(b_cols))
+> 
+> # ------------------------------------------------------------------------------
+> # 3. TRANSFORM DATA FOR CHANNEL ANALYSIS
+> # ------------------------------------------------------------------------------
+> 
+> # Pivot the data longer to combine all spend and ratings columns into single columns, 
+> # while keeping Channel and Metric (Spend/Ratings) separate.
+> 
+> df_b_long <- df_b %>%
++   pivot_longer(
++     cols = everything(),
++     names_to = "Metric_Channel",
++     values_to = "Value"
++   ) %>%
++   # Extract the Channel (Net or Cab) and the Metric Type (Spend or Ratings)
++   mutate(
++     Channel = ifelse(grepl("Net", Metric_Channel, ignore.case = TRUE), "Network", "Cable"),
++     Metric_Type = ifelse(grepl("Spend", Metric_Channel, ignore.case = TRUE), "Spend", "Ratings")
++   ) %>%
++   # Group by Channel and Metric Type to calculate the totals
++   group_by(Channel, Metric_Type) %>%
++   summarise(Total_Value = sum(Value, na.rm = TRUE), .groups = 'drop') %>%
++   
++   # Pivot wider to get separate columns for Total Spend and Total Ratings
++   pivot_wider(
++     names_from = Metric_Type,
++     values_from = Total_Value,
++     names_prefix = "Total_"
++   ) %>%
++   # Calculate Cost Per Rating Point (CPP)
++   mutate(
++     CPP = `Total_Spend` / `Total_Ratings`,
++     # Create an efficiency label for the plot
++     Efficiency_Label = paste0(Channel, " ($", round(CPP, 0), ")")
++   ) %>%
++   arrange(desc(CPP))
+Error in `pivot_longer()`:
+! `cols` must select at least one column.
+Run `rlang::last_trace()` to see where the error occurred.
+> 
+> # ------------------------------------------------------------------------------
+> # 4. OUTPUT RESULTS
+> # ------------------------------------------------------------------------------
+> 
+> cat("--- Campaign B Efficiency Breakdown by Channel ---\n")
+--- Campaign B Efficiency Breakdown by Channel ---
+> # Print the analysis table
+> print(df_b_long %>% 
++         select(Channel, `Total_Spend`, `Total_Ratings`, CPP) %>%
++         # Format the numbers for easier reading
++         mutate(
++           Total_Spend = dollar(Total_Spend, accuracy = 1),
++           Total_Ratings = comma(Total_Ratings, accuracy = 1),
++           CPP = dollar(CPP, accuracy = 0.01)
++         )
++       )
+Error: object 'df_b_long' not found
+> cat("----------------------------------------------------\n")
+----------------------------------------------------
+> 
+> # ------------------------------------------------------------------------------
+> # 5. GENERATE PLOT
+> # ------------------------------------------------------------------------------
+> 
+> # Create a bar chart comparing CPP by channel
+> efficiency_chart <- ggplot(df_b_long, aes(x = reorder(Channel, CPP), y = CPP, fill = CPP)) +
++   geom_col() +
++   # Add labels showing the exact CPP value
++   geom_text(aes(label = dollar(CPP, accuracy = 1)), 
++             vjust = -0.5, size = 5, fontface = "bold") +
++   # Use a color scale to highlight inefficiency (higher CPP = darker red)
++   scale_fill_gradient(low = "#f4d03f", high = "#c0392b", name = "CPP") +
++   labs(
++     title = "Campaign B: Efficiency Comparison by Media Channel",
++     subtitle = paste0(
++       "Network CPP: ", dollar(df_b_long$CPP[df_b_long$Channel == "Network"], accuracy = 1), 
++       " | Cable CPP: ", dollar(df_b_long$CPP[df_b_long$Channel == "Cable"], accuracy = 1)
++     ),
++     x = "Media Channel (Ordered by Increasing Cost)",
++     y = "Cost Per Rating Point (CPP)"
++   ) +
++   theme_minimal(base_size = 14) +
++   theme(
++     plot.title = element_text(face = "bold", size = 18),
++     legend.position = "none" # Hide legend since fill gradient is the main variable
++   ) +
++   scale_y_continuous(labels = scales::dollar) # Format y-axis as currency
+Error: object 'df_b_long' not found
+> 
+> # Save the plot
+> ggsave("campaign_b_channel_efficiency.png", plot = efficiency_chart, width = 8, height = 6)
+Error: object 'efficiency_chart' not found
+> 
+> # Explicitly print the plot object so the environment renders it.
+> print(efficiency_chart)
+Error: object 'efficiency_chart' not found
+> library(tidyverse)
+> library(scales) # Required for dollar and comma formatting
+> 
+> # --- 1. Load Data ---
+> # NOTE: Ensure 'Ebiquity_Dairy_Dataset.csv' is in your working directory
+> df <- read_csv("/Users/srikanthkv/Desktop/Ebiquity/Ebiquity_Dairy_Dataset.csv")
+Rows: 132 Columns: 69                                                                                                                                                                                              
+── Column specification ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Delimiter: ","
+chr  (1): obs
+dbl (68): LowFat Campaign A TVRs, LowFat Campaign B TVRs, Regular Campaign B TVRs, Regular Campaign E TVRs, Regular Campaign D TVRs, Regular Campaign C TVRs, Regular Campaign A TVRs, Regular Campaign F TVRs, L...
+
+ℹ Use `spec()` to retrieve the full column specification for this data.
+ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
+> 
+> # ------------------------------------------------------------------------------
+> # 2. IDENTIFY AND AGGREGATE CAMPAIGN B CHANNEL METRICS
+> # ------------------------------------------------------------------------------
+> 
+> # Identify Spend columns for Campaign B, explicitly looking for Network ("Net") and Cable ("Cab")
+> spend_b_cols <- df %>%
++   select(matches("B.*Spend", ignore.case = TRUE) & (matches("Net", ignore.case = TRUE) | matches("Cab", ignore.case = TRUE))) %>%
++   colnames()
+> 
+> # Identify Rating columns for Campaign B, explicitly looking for Network ("Net") and Cable ("Cab")
+> ratings_b_cols <- df %>%
++   select(matches("B.*Rating", ignore.case = TRUE) & (matches("Net", ignore.case = TRUE) | matches("Cab", ignore.case = TRUE))) %>%
++   colnames()
+> 
+> # Combine the identified column names
+> b_cols <- c(spend_b_cols, ratings_b_cols)
+> 
+> # Create a dataframe for Campaign B channel data only
+> df_b <- df %>%
++   select(all_of(b_cols))
+> 
+> # ------------------------------------------------------------------------------
+> # 3. TRANSFORM DATA, CALCULATE TOTALS, AND CPP
+> # ------------------------------------------------------------------------------
+> 
+> # Pivot the data longer to combine all spend and ratings columns into a single column
+> df_b_long <- df_b %>%
++   pivot_longer(
++     cols = everything(),
++     names_to = "Metric_Channel",
++     values_to = "Value"
++   ) %>%
++   # Extract the Channel (Network or Cable) and the Metric Type (Spend or Ratings)
++   mutate(
++     Channel = ifelse(grepl("Net", Metric_Channel, ignore.case = TRUE), "Network", "Cable"),
++     Metric_Type = ifelse(grepl("Spend", Metric_Channel, ignore.case = TRUE), "Spend", "Ratings")
++   ) %>%
++   # Group by Channel and Metric Type to calculate the totals
++   group_by(Channel, Metric_Type) %>%
++   summarise(Total_Value = sum(Value, na.rm = TRUE), .groups = 'drop') %>%
++   
++   # Pivot wider to get separate columns for Total Spend and Total Ratings
++   pivot_wider(
++     names_from = Metric_Type,
++     values_from = Total_Value,
++     names_prefix = "Total_"
++   ) %>%
++   # Calculate Cost Per Rating Point (CPP)
++   mutate(
++     CPP = `Total_Spend` / `Total_Ratings`
++   ) %>%
++   arrange(desc(CPP))
+Error in `pivot_longer()`:
+! `cols` must select at least one column.
+Run `rlang::last_trace()` to see where the error occurred.
+> 
+> # ------------------------------------------------------------------------------
+> # 4. OUTPUT RESULTS
+> # ------------------------------------------------------------------------------
+> 
+> cat("--- Campaign B Efficiency Breakdown by Channel ---\n")
+--- Campaign B Efficiency Breakdown by Channel ---
+> # Print the analysis table
+> print(df_b_long %>% 
++         select(Channel, `Total_Spend`, `Total_Ratings`, CPP) %>%
++         # Format the numbers for easier reading in the console
++         mutate(
++           Total_Spend = dollar(Total_Spend, accuracy = 1),
++           Total_Ratings = comma(Total_Ratings, accuracy = 1),
++           CPP = dollar(CPP, accuracy = 0.01)
++         )
++       )
+Error: object 'df_b_long' not found
+> cat("----------------------------------------------------\n")
+----------------------------------------------------
+> 
+> # ------------------------------------------------------------------------------
+> # 5. GENERATE PLOT
+> # ------------------------------------------------------------------------------
+> 
+> # Create a bar chart comparing CPP by channel
+> efficiency_chart <- ggplot(df_b_long, aes(x = reorder(Channel, CPP), y = CPP, fill = CPP)) +
++   geom_col() +
++   # Add labels showing the exact CPP value
++   geom_text(aes(label = dollar(CPP, accuracy = 1)), 
++             vjust = -0.5, size = 5, fontface = "bold") +
++   # Use a color scale to highlight inefficiency (higher CPP = darker red)
++   scale_fill_gradient(low = "#f4d03f", high = "#c0392b", name = "CPP") +
++   labs(
++     title = "Campaign B: Efficiency Comparison by Media Channel",
++     subtitle = paste0(
++       "The Network Channel is significantly less efficient (higher CPP) than Cable."
++     ),
++     x = "Media Channel (Ordered by Increasing Cost)",
++     y = "Cost Per Rating Point (CPP)"
++   ) +
++   theme_minimal(base_size = 14) +
++   theme(
++     plot.title = element_text(face = "bold", size = 18),
++     legend.position = "none" 
++   ) +
++   scale_y_continuous(labels = scales::dollar) # Format y-axis as currency
+Error: object 'df_b_long' not found
+> 
+> # Save the plot
+> ggsave("campaign_b_channel_efficiency.png", plot = efficiency_chart, width = 8, height = 6)
+Error: object 'efficiency_chart' not found
+> 
+> # Explicitly print the plot object so the environment renders it.
+> print(efficiency_chart)
+Error: object 'efficiency_chart' not found
+> library(tidyverse)
+> library(scales) 
+> 
+> # --- 1. Load Data ---
+> # NOTE: Ensure 'Ebiquity_Dairy_Dataset.csv' is in your working directory
+> df <- read_csv("/Users/srikanthkv/Desktop/Ebiquity/Ebiquity_Dairy_Dataset.csv")
+Rows: 132 Columns: 69                                                                                                                                                                                              
+── Column specification ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Delimiter: ","
+chr  (1): obs
+dbl (68): LowFat Campaign A TVRs, LowFat Campaign B TVRs, Regular Campaign B TVRs, Regular Campaign E TVRs, Regular Campaign D TVRs, Regular Campaign C TVRs, Regular Campaign A TVRs, Regular Campaign F TVRs, L...
+
+ℹ Use `spec()` to retrieve the full column specification for this data.
+ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
+> 
+> # ------------------------------------------------------------------------------
+> # 2. AGGREGATE TOTAL SPEND AND RATINGS (SIMPLIFIED)
+> # ------------------------------------------------------------------------------
+> 
+> # Sum the relevant columns using direct names or robust pattern matching
+> totals <- df %>%
++   summarise(
++     # Campaign B Network Totals
++     Net_Spend = sum(across(matches("B_Net_Spend")), na.rm = TRUE),
++     Net_Ratings = sum(across(matches("B_Net_Rating")), na.rm = TRUE),
++     
++     # Campaign B Cable Totals
++     Cab_Spend = sum(across(matches("B_Cab_Spend")), na.rm = TRUE),
++     Cab_Ratings = sum(across(matches("B_Cab_Rating")), na.rm = TRUE)
++   )
+> 
+> # ------------------------------------------------------------------------------
+> # 3. CALCULATE CPP and CREATE FINAL DATA FRAME
+> # ------------------------------------------------------------------------------
+> 
+> # Assemble the results into a clean, simple tibble (data frame)
+> df_b_long <- tibble(
++   Channel = c("Network", "Cable"),
++   Total_Spend = c(totals$Net_Spend, totals$Cab_Spend),
++   Total_Ratings = c(totals$Net_Ratings, totals$Cab_Ratings)
++ ) %>%
++   # Calculate Cost Per Rating Point (CPP)
++   mutate(
++     CPP = Total_Spend / Total_Ratings
++   ) %>%
++   arrange(desc(CPP))
+> 
+> # ------------------------------------------------------------------------------
+> # 4. OUTPUT RESULTS
+> # ------------------------------------------------------------------------------
+> 
+> cat("--- Campaign B Efficiency Breakdown by Channel ---\n")
+--- Campaign B Efficiency Breakdown by Channel ---
+> # Print the analysis table with clean formatting
+> print(df_b_long %>% 
++         select(Channel, Total_Spend, Total_Ratings, CPP) %>%
++         mutate(
++           Total_Spend = dollar(Total_Spend, accuracy = 1),
++           Total_Ratings = comma(Total_Ratings, accuracy = 1),
++           CPP = dollar(CPP, accuracy = 0.01)
++         )
++       )
+# A tibble: 2 × 4
+  Channel Total_Spend Total_Ratings CPP  
+  <chr>   <chr>       <chr>         <chr>
+1 Network $0          0             <NA> 
+2 Cable   $0          0             <NA> 
+> cat("----------------------------------------------------\n")
+----------------------------------------------------
+> 
+> # ------------------------------------------------------------------------------
+> # 5. GENERATE PLOT
+> # ------------------------------------------------------------------------------
+> 
+> # Create a bar chart comparing CPP by channel
+> efficiency_chart <- ggplot(df_b_long, aes(x = reorder(Channel, CPP), y = CPP, fill = CPP)) +
++   geom_col() +
++   # Add labels showing the exact CPP value
++   geom_text(aes(label = dollar(CPP, accuracy = 1)), 
++             vjust = -0.5, size = 5, fontface = "bold") +
++   # Use a color scale to highlight inefficiency (higher CPP = darker color)
++   scale_fill_gradient(low = "#f4d03f", high = "#c0392b", name = "CPP") +
++   labs(
++     title = "Campaign B: Efficiency Comparison by Media Channel",
++     subtitle = "Network CPP is significantly higher, indicating lower efficiency.",
++     x = "Media Channel (Ordered by Increasing Cost)",
++     y = "Cost Per Rating Point (CPP)"
++   ) +
++   theme_minimal(base_size = 14) +
++   theme(
++     plot.title = element_text(face = "bold", size = 18),
++     legend.position = "none" 
++   ) +
++   scale_y_continuous(labels = scales::dollar) 
+> 
+> # Save and print the plot
+> ggsave("campaign_b_channel_efficiency.png", plot = efficiency_chart, width = 8, height = 6)
+Warning messages:
+1: Removed 2 rows containing missing values or values outside the scale range (`geom_col()`). 
+2: Removed 2 rows containing missing values or values outside the scale range (`geom_text()`). 
+> print(efficiency_chart)
+Warning messages:
+1: Removed 2 rows containing missing values or values outside the scale range (`geom_col()`). 
+2: Removed 2 rows containing missing values or values outside the scale range (`geom_text()`). 
+> library(tidyverse)
+> library(scales) 
+> 
+> # --- 1. Load Data ---
+> # NOTE: Ensure 'Ebiquity_Dairy_Dataset.csv' is in your working directory
+> df <- read_csv("/Users/srikanthkv/Desktop/Ebiquity/Ebiquity_Dairy_Dataset.csv")
+Rows: 132 Columns: 69                                                                                                                                                                                              
+── Column specification ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Delimiter: ","
+chr  (1): obs
+dbl (68): LowFat Campaign A TVRs, LowFat Campaign B TVRs, Regular Campaign B TVRs, Regular Campaign E TVRs, Regular Campaign D TVRs, Regular Campaign C TVRs, Regular Campaign A TVRs, Regular Campaign F TVRs, L...
+
+ℹ Use `spec()` to retrieve the full column specification for this data.
+ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
+> 
+> # ------------------------------------------------------------------------------
+> # 2. AGGREGATE TOTAL SPEND AND RATINGS (SIMPLIFIED)
+> # ------------------------------------------------------------------------------
+> 
+> # Sum the relevant columns using direct names or robust pattern matching
+> totals <- df %>%
++   summarise(
++     # Campaign B Network Totals
++     Net_Spend = sum(across(matches("B_Net_Spend")), na.rm = TRUE),
++     Net_Ratings = sum(across(matches("B_Net_Rating")), na.rm = TRUE),
++     # Campaign B Cable Totals
++     Cab_Spend = sum(across(matches("B_Cab_Spend")), na.rm = TRUE),
++     Cab_Ratings = sum(across(matches("B_Cab_Rating")), na.rm = TRUE)
++   )
+> 
+> # ------------------------------------------------------------------------------
+> # 3. CALCULATE CPP and CREATE FINAL DATA FRAME
+> # ------------------------------------------------------------------------------
+> 
+> # Assemble the results into a clean, simple tibble (data frame)
+> df_b_long <- tibble(
++   Channel = c("Network", "Cable"),
++   Total_Spend = c(totals$Net_Spend, totals$Cab_Spend),
++   Total_Ratings = c(totals$Net_Ratings, totals$Cab_Ratings)
++ ) %>%
++   # Calculate Cost Per Rating Point (CPP)
++   mutate(
++     CPP = Total_Spend / Total_Ratings
++   ) %>%
++   arrange(desc(CPP))
+> 
+> # ------------------------------------------------------------------------------
+> # 4. OUTPUT RESULTS
+> # ------------------------------------------------------------------------------
+> 
+> cat("--- Campaign B Efficiency Breakdown by Channel ---\n")
+--- Campaign B Efficiency Breakdown by Channel ---
+> # Print the analysis table with clean formatting
+> print(df_b_long %>% 
++         select(Channel, Total_Spend, Total_Ratings, CPP) %>%
++         mutate(
++           Total_Spend = dollar(Total_Spend, accuracy = 1),
++           Total_Ratings = comma(Total_Ratings, accuracy = 1),
++           CPP = dollar(CPP, accuracy = 0.01)
++         )
++       )
+# A tibble: 2 × 4
+  Channel Total_Spend Total_Ratings CPP  
+  <chr>   <chr>       <chr>         <chr>
+1 Network $0          0             <NA> 
+2 Cable   $0          0             <NA> 
+> cat("----------------------------------------------------\n")
+----------------------------------------------------
+> 
+> # ------------------------------------------------------------------------------
+> # 5. GENERATE PLOT
+> # ------------------------------------------------------------------------------
+> 
+> # Create a bar chart comparing CPP by channel
+> efficiency_chart <- ggplot(df_b_long, aes(x = reorder(Channel, CPP), y = CPP, fill = CPP)) +
++   geom_col() +
++   # Add labels showing the exact CPP value
++   geom_text(aes(label = dollar(CPP, accuracy = 1)), 
++             vjust = -0.5, size = 5, fontface = "bold") +
++   # Use a color scale to highlight inefficiency (higher CPP = darker color)
++   scale_fill_gradient(low = "#f4d03f", high = "#c0392b", name = "CPP") +
++   labs(
++     title = "Campaign B: Efficiency Comparison by Media Channel",
++     subtitle = "Network CPP is significantly higher, indicating lower efficiency.",
++     x = "Media Channel (Ordered by Increasing Cost)",
++     y = "Cost Per Rating Point (CPP)"
++   ) +
++   theme_minimal(base_size = 14) +
++   theme(
++     plot.title = element_text(face = "bold", size = 18),
++     legend.position = "none" 
++   ) +
++   scale_y_continuous(labels = scales::dollar) 
+> 
+> # Save and print the plot
+> ggsave("campaign_b_channel_efficiency.png", plot = efficiency_chart, width = 8, height = 6)
+Warning messages:
+1: Removed 2 rows containing missing values or values outside the scale range (`geom_col()`). 
+2: Removed 2 rows containing missing values or values outside the scale range (`geom_text()`). 
+> print(efficiency_chart)
+Warning messages:
+1: Removed 2 rows containing missing values or values outside the scale range (`geom_col()`). 
+2: Removed 2 rows containing missing values or values outside the scale range (`geom_text()`). 
+> library(tidyverse)
+> library(scales) 
+> 
+> # --- 1. Load Data ---
+> # NOTE: Ensure 'Ebiquity_Dairy_Dataset.csv' is in your working directory
+> # Replace with the actual file name if different.
+> df <- read_csv("/Users/srikanthkv/Desktop/Ebiquity/Ebiquity_Dairy_Dataset.csv")
+Rows: 132 Columns: 69                                                                                                                                                                                              
+── Column specification ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Delimiter: ","
+chr  (1): obs
+dbl (68): LowFat Campaign A TVRs, LowFat Campaign B TVRs, Regular Campaign B TVRs, Regular Campaign E TVRs, Regular Campaign D TVRs, Regular Campaign C TVRs, Regular Campaign A TVRs, Regular Campaign F TVRs, L...
+
+ℹ Use `spec()` to retrieve the full column specification for this data.
+ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
+> 
+> # ------------------------------------------------------------------------------
+> # 2. AGGREGATE TOTAL SPEND AND RATINGS
+> # ------------------------------------------------------------------------------
+> 
+> # Sum the relevant columns across the entire dataset
+> totals <- df %>%
++   summarise(
++     # Campaign B Network Totals
++     Net_Spend = sum(across(matches("B_Net_Spend")), na.rm = TRUE),
++     Net_Ratings = sum(across(matches("B_Net_Rating")), na.rm = TRUE),
++     
++     # Campaign B Cable Totals
++     Cab_Spend = sum(across(matches("B_Cab_Spend")), na.rm = TRUE),
++     Cab_Ratings = sum(across(matches("B_Cab_Rating")), na.rm = TRUE)
++   )
+> 
+> # Extract and report the critical total ratings
+> net_ratings <- totals$Net_Ratings
+> cab_ratings <- totals$Cab_Ratings
+> 
+> cat("----------------------------------------------------\n")
+----------------------------------------------------
+> cat("--- CAMPAIGN B DIAGNOSTIC CHECK ---\n")
+--- CAMPAIGN B DIAGNOSTIC CHECK ---
+> cat("----------------------------------------------------\n")
+----------------------------------------------------
+> cat(paste0("Total Network Ratings (B_Net_Rating sum): ", comma(net_ratings, accuracy = 1), "\n"))
+Total Network Ratings (B_Net_Rating sum): 0
+> cat(paste0("Total Cable Ratings (B_Cab_Rating sum):   ", comma(cab_ratings, accuracy = 1), "\n"))
+Total Cable Ratings (B_Cab_Rating sum):   0
+> cat("----------------------------------------------------\n")
+----------------------------------------------------
+> 
+> if (net_ratings == 0 || cab_ratings == 0) {
++   cat("STATUS: ERROR. One or both channels have zero Total Ratings.\n")
++   cat("This is why the plot fails: CPP calculation (Spend / Ratings) results in division by zero (Inf) or NA.\n")
++   cat("The plot creation code correctly removes these invalid rows, leaving nothing to plot.\n")
++   cat("\nSuggestion: Try running the Campaign A script below to confirm your plotting environment works.\n")
++ } else {
++   cat("STATUS: OK. Ratings are non-zero. The previous plot script should now work.\n")
++ }
+STATUS: ERROR. One or both channels have zero Total Ratings.
+This is why the plot fails: CPP calculation (Spend / Ratings) results in division by zero (Inf) or NA.
+The plot creation code correctly removes these invalid rows, leaving nothing to plot.
+
+Suggestion: Try running the Campaign A script below to confirm your plotting environment works.
+> cat("----------------------------------------------------\n")
+----------------------------------------------------
+> library(tidyverse)
+> library(scales) 
+> 
+> # --- 1. Load Data ---
+> df <- read_csv("/Users/srikanthkv/Desktop/Ebiquity/Ebiquity_Dairy_Dataset.csv")
+Rows: 132 Columns: 69                                                                                                                                                                                              
+── Column specification ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Delimiter: ","
+chr  (1): obs
+dbl (68): LowFat Campaign A TVRs, LowFat Campaign B TVRs, Regular Campaign B TVRs, Regular Campaign E TVRs, Regular Campaign D TVRs, Regular Campaign C TVRs, Regular Campaign A TVRs, Regular Campaign F TVRs, L...
+
+ℹ Use `spec()` to retrieve the full column specification for this data.
+ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
+> 
+> # ------------------------------------------------------------------------------
+> # 2. AGGREGATE TOTAL SPEND AND RATINGS FOR CAMPAIGN A
+> # ------------------------------------------------------------------------------
+> 
+> # Sum the relevant columns for Campaign A
+> totals_a <- df %>%
++   summarise(
++     # Campaign A Network Totals
++     Net_Spend = sum(across(matches("A_Net_Spend")), na.rm = TRUE),
++     Net_Ratings = sum(across(matches("A_Net_Rating")), na.rm = TRUE),
++     
++     # Campaign A Cable Totals
++     Cab_Spend = sum(across(matches("A_Cab_Spend")), na.rm = TRUE),
++     Cab_Ratings = sum(across(matches("A_Cab_Rating")), na.rm = TRUE)
++   )
+> 
+> # ------------------------------------------------------------------------------
+> # 3. CALCULATE CPP and CREATE FINAL DATA FRAME
+> # ------------------------------------------------------------------------------
+> 
+> # Assemble the results into a clean, simple tibble (data frame)
+> df_a_long <- tibble(
++   Channel = c("Network", "Cable"),
++   Total_Spend = c(totals_a$Net_Spend, totals_a$Cab_Spend),
++   Total_Ratings = c(totals_a$Net_Ratings, totals_a$Cab_Ratings)
++ ) %>%
++   # Calculate CPP
++   mutate(
++     CPP = Total_Spend / Total_Ratings
++   ) %>%
++   # Filter out any NA/Inf values 
++   filter(!is.na(CPP) & is.finite(CPP)) %>%
++   arrange(desc(CPP))
+> 
+> # ------------------------------------------------------------------------------
+> # 4. GENERATE PLOT
+> # ------------------------------------------------------------------------------
+> 
+> if (nrow(df_a_long) > 0) {
++   # Create a bar chart comparing CPP by channel
++   efficiency_chart_a <- ggplot(df_a_long, aes(x = reorder(Channel, CPP), y = CPP, fill = CPP)) +
++     geom_col() +
++     # Add labels showing the exact CPP value
++     geom_text(aes(label = dollar(CPP, accuracy = 1)), 
++               vjust = -0.5, size = 5, fontface = "bold") +
++     # Use a color scale to highlight inefficiency (higher CPP = darker color)
++     scale_fill_gradient(low = "#1abc9c", high = "#2c3e50", name = "CPP") +
++     labs(
++       title = "Campaign A: Efficiency Comparison by Media Channel",
++       subtitle = "Cost Per Point (CPP) is lower for the most efficient channel.",
++       x = "Media Channel (Ordered by Increasing Cost)",
++       y = "Cost Per Rating Point (CPP)"
++     ) +
++     theme_minimal(base_size = 14) +
++     theme(
++       plot.title = element_text(face = "bold", size = 18),
++       legend.position = "none" 
++     ) +
++     scale_y_continuous(labels = scales::dollar) 
++   
++   # Print the plot
++   print(efficiency_chart_a)
++ 
++ } else {
++     cat("\nCould not generate plot for Campaign A: Ratings are still zero or missing.\n")
++ }
+
+Could not generate plot for Campaign A: Ratings are still zero or missing.
+> 
